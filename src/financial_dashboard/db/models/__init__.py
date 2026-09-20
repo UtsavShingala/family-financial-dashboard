@@ -19,6 +19,7 @@ from financial_dashboard.db.models.market import (
     MfNav,
     NewsItem,
 )
+from financial_dashboard.db.models.portfolio import Holding
 
 __all__ = [
     "Announcement",
@@ -30,6 +31,7 @@ __all__ = [
     "CorporateAction",
     "DailyBar",
     "EventOutcome",
+    "Holding",
     "Holiday",
     "Instrument",
     "IntradayBar",

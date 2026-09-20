@@ -11,6 +11,7 @@ const LINKS = [
   { href: "/", label: "Today" },
   { href: "/week", label: "Worth a look" },
   { href: "/results", label: "Calendar" },
+  { href: "/portfolio", label: "Portfolio" },
 ];
 
 export function Nav() {

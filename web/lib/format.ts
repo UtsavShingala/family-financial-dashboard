@@ -25,6 +25,18 @@ export function price(v: number | null | undefined): string {
   return `₹${inr2.format(v)}`;
 }
 
+/** Whole rupees, for holdings: ₹18,396. */
+export function rupees(v: number | null | undefined): string {
+  if (v === null || v === undefined) return "—";
+  return `₹${inr.format(v)}`;
+}
+
+/** A rupee gain or loss with its sign spelled out: +₹604 / −₹604. */
+export function signedRupees(v: number | null | undefined): string {
+  if (v === null || v === undefined) return "—";
+  return `${v > 0 ? "+" : v < 0 ? "−" : ""}₹${inr.format(Math.abs(v))}`;
+}
+
 function asDate(iso: string): Date {
   return new Date(iso.length === 10 ? `${iso}T00:00:00` : iso);
 }

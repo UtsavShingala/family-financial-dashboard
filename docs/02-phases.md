@@ -112,6 +112,14 @@ allotment-day page with deep links · CDSL credit-email signal (read-only Gmail 
 concentration and correlation · block-bootstrap Monte Carlo VaR/ES · calendar of ex-dates, FD maturities,
 SIPs, advance tax · AMFI NAV for MFs.
 
+**Status (2026-09-21): step 1 of 3 built, pulled ahead of the IPO module.** One shared family
+portfolio, no per-person login: `holding` table (one row per purchase, optional `owner` tag),
+`portfolio/holdings.py` (pure position and totals maths, plus add/update/delete),
+`read/portfolio.py`, routes under `/api/portfolio`, and the `/portfolio` page with manual entry.
+Holdings not on NSE have no price and are left out of value and profit rather than counted as zero.
+Still to do: step 2, a "My stocks" filter on Today, Worth a look and Calendar, plus concentration;
+step 3, CSV import and return against Nifty (needs an index-history collector).
+
 ## Phase 9 — pre-open and index IV (week 11)
 `collect/nse/preopen` at 09:13 → gap board for names flagged the previous evening · NIFTY option chain
 via `option-chain-v3` → IV surface, variance risk premium.

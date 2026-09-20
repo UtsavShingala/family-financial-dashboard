@@ -179,3 +179,52 @@ export interface SearchResult {
   mcap_cr: number | null;
   has_prices: boolean;
 }
+
+export interface Lot {
+  id: number;
+  owner: string | null;
+  qty: number;
+  buy_price: number;
+  buy_date: string | null;
+  note: string | null;
+}
+
+export interface Position {
+  isin: string;
+  symbol: string | null;
+  name: string;
+  group: string | null;
+  is_sme: boolean | null;
+  is_illiquid: boolean | null;
+  cap_bucket: string | null;
+  industry: string | null;
+  qty: number;
+  avg_price: number | null;
+  invested: number;
+  close: number | null;
+  price_date: string | null;
+  value: number | null;
+  pnl: number | null;
+  pnl_pct: number | null;
+  day_change: number | null;
+  day_change_pct: number | null;
+  weight_pct: number | null;
+  lots: Lot[];
+}
+
+export interface PortfolioResponse {
+  owner: string | null;
+  owners: string[];
+  totals: {
+    positions: number;
+    invested: number;
+    value: number;
+    pnl: number;
+    pnl_pct: number | null;
+    day_change: number;
+    day_change_pct: number | null;
+    unpriced_positions: number;
+    unpriced_invested: number;
+  };
+  positions: Position[];
+}

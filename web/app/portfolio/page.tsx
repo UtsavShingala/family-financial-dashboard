@@ -1,0 +1,287 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import { LiquidityBadge } from "@/components/Badges";
+import { HoldingForm } from "@/components/HoldingForm";
+import { ArrowDownRight, ArrowUpRight, Minus } from "@/components/Icons";
+import { CardSkeletons, Empty, ErrorNote, Honesty } from "@/components/States";
+import { Card, Chip, PageHeader, SectionTitle, StatTile, segmentBtn, segmentWrap } from "@/components/ui";
+import { useApi } from "@/components/useApi";
+import { api, qs } from "@/lib/api";
+import { pct, price, rupees, shortDate, signedRupees } from "@/lib/format";
+import type { Lot, PortfolioResponse, Position } from "@/lib/types";
+
+function tone(v: number | null | undefined): "up" | "down" | undefined {
+  if (v === null || v === undefined || Math.abs(v) < 0.005) return undefined;
+  return v > 0 ? "up" : "down";
+}
+
+const toneText = (v: number | null | undefined) =>
+  tone(v) === "up" ? "text-up" : tone(v) === "down" ? "text-down" : "text-ink-2";
+
+/** A gain or loss: never colour alone, the sign and the arrow say the same thing. */
+function Gain({ amount, percent, big = false }: { amount: number | null; percent: number | null; big?: boolean }) {
+  if (amount === null) return <span className="t-meta">no price data</span>;
+  const Icon = tone(amount) === "up" ? ArrowUpRight : tone(amount) === "down" ? ArrowDownRight : Minus;
+  return (
+    <div className={toneText(amount)}>
+      <div className={`inline-flex items-center gap-1 font-bold tracking-tight tabular-nums ${big ? "text-lg" : "text-[15px]"}`}>
+        <Icon className={big ? "h-5 w-5" : "h-4 w-4"} />
+        {signedRupees(amount)}
+      </div>
+      <div className="text-sm font-semibold tabular-nums">{pct(percent, 2)}</div>
+    </div>
+  );
+}
+
+const COLS = "md:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,1fr)]";
+
+function PositionRow({
+  p,
+  owners,
+  onChanged,
+}: {
+  p: Position;
+  owners: string[];
+  onChanged: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState<Lot | null>(null);
+  const [confirming, setConfirming] = useState<number | null>(null);
+
+  async function remove(id: number) {
+    await api(`/portfolio/holdings/${id}`, { method: "DELETE" }).catch(() => undefined);
+    setConfirming(null);
+    onChanged();
+  }
+
+  return (
+    <li>
+      <div className={`grid grid-cols-2 items-center gap-x-6 gap-y-3 px-5 py-4 sm:px-6 ${COLS}`}>
+        <div className="col-span-2 min-w-0 md:col-span-1">
+          <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+            <Link href={`/stock/${encodeURIComponent(p.symbol ?? p.isin)}`} className="t-symbol hover:text-accent-ink">
+              {p.symbol ?? p.isin}
+            </Link>
+            <span className="self-center">
+              <LiquidityBadge isSme={p.is_sme} isIlliquid={p.is_illiquid} group={p.group} />
+            </span>
+          </div>
+          <div className="t-name truncate">{p.name}</div>
+        </div>
+
+        <div className="min-w-0">
+          <div className="t-overline md:hidden">Holding</div>
+          <div className="font-bold tabular-nums">{p.qty.toLocaleString("en-IN")} shares</div>
+          <div className="t-meta tabular-nums">avg {price(p.avg_price)}</div>
+        </div>
+
+        <div className="min-w-0">
+          <div className="t-overline md:hidden">Price now</div>
+          <div className="font-bold tabular-nums">{price(p.close)}</div>
+          <div className={`text-sm font-semibold tabular-nums ${toneText(p.day_change_pct)}`}>
+            {p.close === null ? <span className="t-meta font-normal">not on NSE</span> : `${pct(p.day_change_pct, 2)} today`}
+          </div>
+        </div>
+
+        <div className="min-w-0">
+          <div className="t-overline md:hidden">Value</div>
+          <div className="text-[1.0625rem] font-bold tabular-nums">{rupees(p.value ?? p.invested)}</div>
+          {p.weight_pct !== null ? (
+            <div className="mt-1.5 flex items-center gap-2" title={`${p.weight_pct.toFixed(1)}% of the portfolio`}>
+              <div className="h-1.5 w-full max-w-24 rounded-full bg-track">
+                <div className="h-full rounded-full bg-accent" style={{ width: `${Math.max(2, p.weight_pct)}%` }} />
+              </div>
+              <span className="t-meta tabular-nums">{p.weight_pct.toFixed(0)}%</span>
+            </div>
+          ) : (
+            <div className="t-meta">what you paid</div>
+          )}
+        </div>
+
+        <div className="min-w-0">
+          <div className="t-overline md:hidden">Profit / loss</div>
+          <Gain amount={p.pnl} percent={p.pnl_pct} />
+        </div>
+
+        <div className="col-span-2 md:col-span-1 md:text-right">
+          <button
+            type="button"
+            aria-expanded={open}
+            onClick={() => setOpen(!open)}
+            className="rounded-lg border border-line bg-surface px-3 py-1.5 text-sm font-semibold text-accent-ink transition-colors hover:border-accent"
+          >
+            {open ? "Hide" : `${p.lots.length} purchase${p.lots.length === 1 ? "" : "s"}`}
+          </button>
+        </div>
+      </div>
+
+      {open && (
+        <div className="space-y-3 border-t border-line bg-surface-2/60 px-5 py-4 sm:px-6">
+          {p.lots.map((lot) =>
+            editing?.id === lot.id ? (
+              <Card key={lot.id} className="p-5">
+                <HoldingForm
+                  owners={owners}
+                  company={{ isin: p.isin, symbol: p.symbol, name: p.name }}
+                  lot={lot}
+                  onCancel={() => setEditing(null)}
+                  onSaved={() => {
+                    setEditing(null);
+                    onChanged();
+                  }}
+                />
+              </Card>
+            ) : (
+              <div key={lot.id} className="flex flex-wrap items-center gap-x-5 gap-y-2">
+                <div className="min-w-0 flex-1">
+                  <span className="font-semibold tabular-nums">
+                    {lot.qty.toLocaleString("en-IN")} × {price(lot.buy_price)}
+                  </span>
+                  <span className="t-meta">
+                    {lot.buy_date && ` · bought ${shortDate(lot.buy_date)} ${lot.buy_date.slice(0, 4)}`}
+                    {lot.note && ` · ${lot.note}`}
+                  </span>{" "}
+                  {lot.owner && <Chip>{lot.owner}</Chip>}
+                </div>
+                {confirming === lot.id ? (
+                  <div className="flex items-center gap-2 text-sm">
+                    <span className="font-semibold">Delete this purchase?</span>
+                    <button type="button" onClick={() => remove(lot.id)} className="rounded-md bg-down px-2.5 py-1 font-bold text-white">
+                      Delete
+                    </button>
+                    <button type="button" onClick={() => setConfirming(null)} className="rounded-md px-2.5 py-1 font-semibold text-ink-2 hover:bg-surface">
+                      Keep
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-1 text-sm font-semibold">
+                    <button type="button" onClick={() => setEditing(lot)} className="rounded-md px-2.5 py-1 text-accent-ink hover:bg-surface">
+                      Edit
+                    </button>
+                    <button type="button" onClick={() => setConfirming(lot.id)} className="rounded-md px-2.5 py-1 text-ink-3 hover:bg-surface hover:text-down">
+                      Delete
+                    </button>
+                  </div>
+                )}
+              </div>
+            ),
+          )}
+        </div>
+      )}
+    </li>
+  );
+}
+
+export default function PortfolioPage() {
+  const [owner, setOwner] = useState("");
+  const [adding, setAdding] = useState(false);
+  // bumped after every write; the API ignores it, it only makes useApi fetch again
+  const [version, setVersion] = useState(0);
+  const { data, error, loading, stale } = useApi<PortfolioResponse>(`/portfolio${qs({ owner, v: version })}`);
+  const reload = () => setVersion((v) => v + 1);
+  const t = data?.totals;
+  const priceDate = data?.positions.find((p) => p.price_date)?.price_date;
+
+  return (
+    <div className="space-y-8">
+      <PageHeader
+        title="Portfolio"
+        subtitle="What the family holds, priced at the last closing price. Add each purchase with its quantity and buy price."
+      >
+        {!adding && (
+          <button
+            type="button"
+            onClick={() => setAdding(true)}
+            className="h-10 rounded-lg bg-accent px-5 text-[15px] font-bold text-on-accent transition-opacity hover:opacity-90"
+          >
+            + Add a stock
+          </button>
+        )}
+      </PageHeader>
+
+      {adding && (
+        <Card className="p-5 sm:p-6">
+          <div className="mb-5">
+            <SectionTitle>Add a purchase</SectionTitle>
+          </div>
+          <HoldingForm
+            owners={data?.owners ?? []}
+            onCancel={() => setAdding(false)}
+            onSaved={() => {
+              setAdding(false);
+              reload();
+            }}
+          />
+        </Card>
+      )}
+
+      {error && <ErrorNote message={error} />}
+      {loading && <CardSkeletons count={3} />}
+
+      {data && t && (
+        <div className={`space-y-6 transition-opacity ${stale ? "opacity-50" : ""}`}>
+          {data.owners.length > 0 && (
+            <div className={`${segmentWrap} max-w-full overflow-x-auto`} role="group" aria-label="Whose holdings">
+              {["", ...data.owners].map((o) => (
+                <button key={o || "all"} type="button" aria-pressed={owner === o} onClick={() => setOwner(o)} className={`shrink-0 ${segmentBtn(owner === o)}`}>
+                  {o || "Whole family"}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {data.positions.length === 0 ? (
+            <Empty title="No holdings yet">
+              Press “Add a stock”, pick the company, and enter how many shares you bought and at what price.
+            </Empty>
+          ) : (
+            <>
+              <Card className="grid grid-cols-2 lg:grid-cols-4 lg:divide-x lg:divide-line">
+                <div className="p-5 sm:px-6">
+                  <StatTile label="Worth today" value={rupees(t.value)} hint={priceDate ? `at the close on ${shortDate(priceDate)}` : undefined} />
+                </div>
+                <div className="p-5 sm:px-6">
+                  <StatTile label="Money put in" value={rupees(t.invested)} hint={`${t.positions} compan${t.positions === 1 ? "y" : "ies"}`} />
+                </div>
+                <div className="p-5 sm:px-6">
+                  <StatTile label="Profit / loss" value={signedRupees(t.pnl)} tone={tone(t.pnl)} hint={`${pct(t.pnl_pct, 2)} on what you paid`} />
+                </div>
+                <div className="p-5 sm:px-6">
+                  <StatTile label="Last session" value={signedRupees(t.day_change)} tone={tone(t.day_change)} hint={`${pct(t.day_change_pct, 2)} in one day`} />
+                </div>
+              </Card>
+
+              {t.unpriced_positions > 0 && (
+                <p className="t-meta">
+                  {t.unpriced_positions} holding{t.unpriced_positions === 1 ? "" : "s"} costing {rupees(t.unpriced_invested)}{" "}
+                  {t.unpriced_positions === 1 ? "is" : "are"} not listed on NSE, so we have no price. They are left out of
+                  “Worth today” and profit, not counted as zero.
+                </p>
+              )}
+
+              <Card className="overflow-hidden">
+                <div className={`t-overline hidden gap-x-6 border-b border-line bg-surface-2/60 px-6 py-3 md:grid ${COLS}`}>
+                  <span>Company</span>
+                  <span>Holding</span>
+                  <span>Price now</span>
+                  <span>Value · share of total</span>
+                  <span>Profit / loss</span>
+                  <span />
+                </div>
+                <ul className="divide-y divide-line">
+                  {data.positions.map((p) => (
+                    <PositionRow key={p.isin} p={p} owners={data.owners} onChanged={reload} />
+                  ))}
+                </ul>
+              </Card>
+            </>
+          )}
+        </div>
+      )}
+
+      <Honesty />
+    </div>
+  );
+}

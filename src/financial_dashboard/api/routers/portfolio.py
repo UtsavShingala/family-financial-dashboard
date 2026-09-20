@@ -1,0 +1,57 @@
+"""The family's shared portfolio: read it, and add, change or remove a purchase."""
+
+from datetime import date
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+
+from financial_dashboard.api.auth import require_user
+from financial_dashboard.portfolio import holdings
+from financial_dashboard.read import portfolio as read_portfolio
+
+router = APIRouter(
+    prefix="/api/portfolio", tags=["portfolio"], dependencies=[Depends(require_user)]
+)
+
+
+class LotIn(BaseModel):
+    qty: float = Field(gt=0)
+    buy_price: float = Field(gt=0)
+    buy_date: date | None = None
+    owner: str | None = Field(default=None, max_length=40)
+    note: str | None = Field(default=None, max_length=200)
+
+
+class NewLotIn(LotIn):
+    isin: str = Field(min_length=12, max_length=12)
+
+
+@router.get("")
+def get_portfolio(owner: str | None = None) -> dict:
+    return read_portfolio.portfolio(owner=owner or None)
+
+
+@router.post("/holdings", status_code=201)
+def add_holding(body: NewLotIn) -> dict:
+    try:
+        return {"id": holdings.add(**body.model_dump())}
+    except holdings.HoldingError as e:
+        raise HTTPException(status_code=422, detail=str(e)) from e
+
+
+@router.put("/holdings/{holding_id}")
+def update_holding(holding_id: int, body: LotIn) -> dict:
+    try:
+        found = holdings.update(holding_id, **body.model_dump())
+    except holdings.HoldingError as e:
+        raise HTTPException(status_code=422, detail=str(e)) from e
+    if not found:
+        raise HTTPException(status_code=404, detail="no such holding")
+    return {"ok": True}
+
+
+@router.delete("/holdings/{holding_id}")
+def delete_holding(holding_id: int) -> dict:
+    if not holdings.delete(holding_id):
+        raise HTTPException(status_code=404, detail="no such holding")
+    return {"ok": True}
