@@ -37,24 +37,35 @@ function Gain({ amount, percent, big = false }: { amount: number | null; percent
   );
 }
 
-type SortKey = "company" | "holding" | "today" | "value" | "pnl";
+type SortKey = "company" | "shares" | "avg" | "price" | "today" | "value" | "pnl" | "pnlPct";
 
-// What each column sorts by, and the direction a first click gives: text A to Z, numbers
-// largest first. A holding with no price always goes last, whichever way the column runs.
-const SORTS: { key: SortKey; label: string; firstDesc: boolean; get: (p: Position) => number | string | null }[] = [
-  { key: "company", label: "Company", firstDesc: false, get: (p) => (p.symbol ?? p.name).toUpperCase() },
-  { key: "holding", label: "Holding", firstDesc: true, get: (p) => p.invested },
-  { key: "today", label: "Price now", firstDesc: true, get: (p) => p.day_change_pct },
-  { key: "value", label: "Value · share of total", firstDesc: true, get: (p) => p.value },
-  { key: "pnl", label: "Profit / loss", firstDesc: true, get: (p) => p.pnl },
+interface SortDef {
+  key: SortKey;
+  label: string;
+  hint: string;
+  firstDesc: boolean;
+  get: (p: Position) => number | string | null;
+}
+
+// One entry per number a row shows, grouped by the column it sits in. A first click gives text
+// A to Z and numbers largest first. A holding with no price goes last whichever way it runs.
+const SORT_COLUMNS: SortDef[][] = [
+  [{ key: "company", label: "Company", hint: "name", firstDesc: false, get: (p) => (p.symbol ?? p.name).toUpperCase() }],
+  [
+    { key: "shares", label: "Shares", hint: "number of shares", firstDesc: true, get: (p) => p.qty },
+    { key: "avg", label: "Avg price", hint: "average buy price", firstDesc: true, get: (p) => p.avg_price },
+  ],
+  [
+    { key: "price", label: "Price", hint: "price now", firstDesc: true, get: (p) => p.close },
+    { key: "today", label: "Today", hint: "today's change", firstDesc: true, get: (p) => p.day_change_pct },
+  ],
+  [{ key: "value", label: "Value · share", hint: "value", firstDesc: true, get: (p) => p.value }],
+  [
+    { key: "pnl", label: "Profit ₹", hint: "profit or loss in rupees", firstDesc: true, get: (p) => p.pnl },
+    { key: "pnlPct", label: "%", hint: "profit or loss in percent", firstDesc: true, get: (p) => p.pnl_pct },
+  ],
 ];
-const SORT_HINT: Record<SortKey, string> = {
-  company: "name",
-  holding: "money put in",
-  today: "today's change",
-  value: "value",
-  pnl: "profit or loss",
-};
+const SORTS = SORT_COLUMNS.flat();
 
 function sortPositions(rows: Position[], key: SortKey, desc: boolean): Position[] {
   const get = SORTS.find((c) => c.key === key)!.get;
@@ -313,25 +324,29 @@ export default function PortfolioPage() {
 
               <Card className="overflow-hidden">
                 <div className={`t-overline hidden gap-x-6 border-b border-line bg-surface-2/60 px-6 py-3 md:grid ${COLS}`}>
-                  {SORTS.map((c) => {
-                    const on = sort.key === c.key;
-                    return (
-                      <button
-                        key={c.key}
-                        type="button"
-                        onClick={() => sortBy(c.key)}
-                        title={`Sort by ${SORT_HINT[c.key]}`}
-                        aria-pressed={on}
-                        aria-label={`Sort by ${SORT_HINT[c.key]}${on ? (sort.desc ? ", largest first" : ", smallest first") : ""}`}
-                        className={`t-overline flex items-center gap-1 text-left transition-colors hover:text-ink ${on ? "text-ink" : ""}`}
-                      >
-                        {c.label}
-                        <span aria-hidden className={on ? "text-accent-ink" : "opacity-0"}>
-                          {sort.desc ? "↓" : "↑"}
-                        </span>
-                      </button>
-                    );
-                  })}
+                  {SORT_COLUMNS.map((column) => (
+                    <div key={column[0].key} className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                      {column.map((c) => {
+                        const on = sort.key === c.key;
+                        return (
+                          <button
+                            key={c.key}
+                            type="button"
+                            onClick={() => sortBy(c.key)}
+                            title={`Sort by ${c.hint}`}
+                            aria-pressed={on}
+                            aria-label={`Sort by ${c.hint}${on ? (sort.desc ? ", largest first" : ", smallest first") : ""}`}
+                            className={`t-overline group flex items-center gap-1 text-left transition-colors hover:text-ink ${on ? "text-ink" : ""}`}
+                          >
+                            {c.label}
+                            <span aria-hidden className={on ? "text-accent-ink" : "opacity-40 group-hover:opacity-100"}>
+                              {on ? (sort.desc ? "↓" : "↑") : "↕"}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ))}
                   <span />
                 </div>
                 <div className="flex items-center gap-2 border-b border-line bg-surface-2/60 px-5 py-2.5 md:hidden">
@@ -346,7 +361,7 @@ export default function PortfolioPage() {
                   >
                     {SORTS.map((c) => (
                       <option key={c.key} value={c.key}>
-                        {SORT_HINT[c.key][0].toUpperCase() + SORT_HINT[c.key].slice(1)}
+                        {c.hint[0].toUpperCase() + c.hint.slice(1)}
                       </option>
                     ))}
                   </select>
