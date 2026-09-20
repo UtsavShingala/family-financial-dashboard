@@ -55,13 +55,13 @@ export function Nav() {
     <header className="sticky top-0 z-20 border-b border-line bg-page/90 backdrop-blur-md">
       {/* Row 1: brand, search, actions. Row 2 on phones: the tabs, full width and scrollable. */}
       <div className="frame flex flex-wrap items-center gap-x-3 sm:gap-x-8">
-        <Link href="/" className="flex shrink-0 items-center gap-2.5 py-2.5 text-[17px] font-bold tracking-tight" aria-label="Family Dashboard, home">
+        <Link href="/" className="flex shrink-0 items-center gap-2.5 py-2.5 text-[1.0625rem] font-bold tracking-tight" aria-label="Family Dashboard, home">
           <Logo className="h-8 w-8" />
           <span className="hidden min-[420px]:inline">Family Dashboard</span>
         </Link>
 
         <nav
-          className="no-scrollbar order-last -mx-3.5 flex w-[calc(100%+1.75rem)] gap-1 overflow-x-auto border-t border-line px-3.5 text-[15px] sm:order-none sm:mx-0 sm:w-auto sm:border-t-0 sm:px-0"
+          className="no-scrollbar order-last -mx-3.5 flex w-[calc(100%+1.75rem)] gap-1 overflow-x-auto border-t border-line px-3.5 text-[0.9375rem] sm:order-none sm:mx-0 sm:w-auto sm:border-t-0 sm:px-0"
           aria-label="Main"
         >
           {LINKS.map((l) => {
@@ -105,7 +105,7 @@ export function Nav() {
               enterKeyHint="search"
               className="h-9 w-full rounded-lg border border-line bg-surface pl-8 pr-3 text-sm outline-none transition-colors placeholder:text-ink-3 focus:border-accent sm:w-64 sm:pr-8"
             />
-            <kbd className="pointer-events-none absolute right-2 top-1/2 hidden -translate-y-1/2 rounded border border-line px-1.5 text-[10px] text-ink-3 sm:block">
+            <kbd className="pointer-events-none absolute right-2 top-1/2 hidden -translate-y-1/2 rounded border border-line px-1.5 text-[0.625rem] text-ink-3 sm:block">
               /
             </kbd>
           </form>

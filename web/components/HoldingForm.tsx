@@ -169,11 +169,11 @@ export function HoldingForm({
         <button
           type="submit"
           disabled={!ready || busy}
-          className="h-10 rounded-lg bg-accent px-5 text-[15px] font-bold text-on-accent transition-opacity hover:opacity-90 disabled:opacity-50"
+          className="h-10 rounded-lg bg-accent px-5 text-[0.9375rem] font-bold text-on-accent transition-opacity hover:opacity-90 disabled:opacity-50"
         >
           {busy ? "Saving…" : lot ? "Save changes" : "Add to portfolio"}
         </button>
-        <button type="button" onClick={onCancel} className="h-10 rounded-lg px-4 text-[15px] font-semibold text-ink-2 hover:bg-surface-2">
+        <button type="button" onClick={onCancel} className="h-10 rounded-lg px-4 text-[0.9375rem] font-semibold text-ink-2 hover:bg-surface-2">
           Cancel
         </button>
         {cost > 0 && (

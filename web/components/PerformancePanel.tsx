@@ -105,7 +105,7 @@ export function PerformancePanel({ owner, version }: { owner: string; version: n
                       <div className={`mt-1 text-sm font-bold tabular-nums ${toneText(b.benchmark_pct)}`}>{pct(b.benchmark_pct, 2)}</div>
                     </div>
                   </div>
-                  <p className="border-t border-line pt-4 text-[15px] leading-relaxed text-ink-2">
+                  <p className="border-t border-line pt-4 text-[0.9375rem] leading-relaxed text-ink-2">
                     On {rupees(b.invested)} put in, your stocks are{" "}
                     <strong className={`font-bold ${toneText(b.ahead_by)}`}>{signedRupees(b.ahead_by)}</strong>{" "}
                     {(b.ahead_by ?? 0) >= 0 ? "ahead of" : "behind"} the index fund.

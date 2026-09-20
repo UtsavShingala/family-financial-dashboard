@@ -96,9 +96,9 @@ export function StatTile({
 }
 
 export const controlClass =
-  "h-10 rounded-lg border border-line bg-surface px-3 text-[15px] font-medium outline-none transition-colors hover:border-line-strong focus:border-accent";
+  "h-10 rounded-lg border border-line bg-surface px-3 text-[0.9375rem] font-medium outline-none transition-colors hover:border-line-strong focus:border-accent";
 
-export const segmentWrap = "inline-flex h-10 rounded-lg border border-line bg-surface p-1 text-[15px]";
+export const segmentWrap = "inline-flex h-10 rounded-lg border border-line bg-surface p-1 text-[0.9375rem]";
 export const segmentBtn = (on: boolean) =>
   `rounded-md px-3.5 transition-colors ${
     on ? "bg-accent font-semibold text-on-accent shadow-sm" : "font-medium text-ink-3 hover:text-ink"

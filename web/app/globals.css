@@ -102,6 +102,15 @@ html {
   -webkit-text-size-adjust: 100%;
 }
 
+/* One dial for overall size. Every size and space in the app is in rem, so this scales text,
+   padding and gaps together. Laptops with Windows display scaling draw 16px large, so tablets
+   and up run at 14.5px; phones stay at 16px, where smaller text is harder to read. */
+@media (min-width: 640px) {
+  html {
+    font-size: 90.625%;
+  }
+}
+
 body {
   background: var(--page);
   color: var(--ink);
@@ -128,7 +137,7 @@ body {
 */
 @layer components {
   .t-display {
-    font-size: clamp(1.75rem, 1.35rem + 1.2vw, 2.125rem);
+    font-size: clamp(1.625rem, 1.3rem + 1vw, 1.875rem);
     font-weight: 750;
     letter-spacing: -0.028em;
     line-height: 1.1;
@@ -184,15 +193,15 @@ body {
     font-feature-settings: "tnum" 0; /* proportional figures: big numbers look loose in tabular */
   }
   .t-figure-xl {
-    font-size: clamp(2.25rem, 1.8rem + 1.4vw, 2.75rem);
+    font-size: clamp(2rem, 1.7rem + 1vw, 2.375rem);
     letter-spacing: -0.035em;
   }
   .t-figure-lg {
-    font-size: 1.875rem;
+    font-size: 1.625rem;
     letter-spacing: -0.03em;
   }
   .t-figure-md {
-    font-size: 1.375rem;
+    font-size: 1.25rem;
     letter-spacing: -0.02em;
   }
 }

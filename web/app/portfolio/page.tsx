@@ -28,11 +28,11 @@ function Gain({ amount, percent, big = false }: { amount: number | null; percent
   const Icon = tone(amount) === "up" ? ArrowUpRight : tone(amount) === "down" ? ArrowDownRight : Minus;
   return (
     <div className={toneText(amount)}>
-      <div className={`inline-flex items-center gap-1 font-bold tracking-tight tabular-nums ${big ? "text-lg" : "text-[15px]"}`}>
+      <div className={`inline-flex items-center gap-1 font-bold tracking-tight tabular-nums ${big ? "text-lg" : "text-[0.9375rem]"}`}>
         <Icon className={big ? "h-5 w-5" : "h-4 w-4"} />
         {signedRupees(amount)}
       </div>
-      <div className="text-[13px] font-medium tabular-nums">{pct(percent, 2)}</div>
+      <div className="text-[0.8125rem] font-medium tabular-nums">{pct(percent, 2)}</div>
     </div>
   );
 }
@@ -86,14 +86,14 @@ function PositionRow({
 
         <div className="min-w-0">
           <div className="t-overline md:hidden">Holding</div>
-          <div className="text-[15px] font-semibold tabular-nums">{p.qty.toLocaleString("en-IN")} shares</div>
+          <div className="text-[0.9375rem] font-semibold tabular-nums">{p.qty.toLocaleString("en-IN")} shares</div>
           <div className="t-meta tabular-nums">avg {price(p.avg_price)}</div>
         </div>
 
         <div className="min-w-0">
           <div className="t-overline md:hidden">Price now</div>
-          <div className="text-[15px] font-semibold tabular-nums">{price(p.close)}</div>
-          <div className={`text-[13px] font-medium tabular-nums ${toneText(p.day_change_pct)}`}>
+          <div className="text-[0.9375rem] font-semibold tabular-nums">{price(p.close)}</div>
+          <div className={`text-[0.8125rem] font-medium tabular-nums ${toneText(p.day_change_pct)}`}>
             {p.close === null ? <span className="t-meta font-normal">not on NSE</span> : `${pct(p.day_change_pct, 2)} today`}
           </div>
         </div>
@@ -123,7 +123,7 @@ function PositionRow({
             type="button"
             aria-expanded={open}
             onClick={() => setOpen(!open)}
-            className="rounded-lg border border-line bg-surface px-3 py-1.5 text-[13px] font-semibold text-accent-ink transition-colors hover:border-accent"
+            className="rounded-lg border border-line bg-surface px-3 py-1.5 text-[0.8125rem] font-semibold text-accent-ink transition-colors hover:border-accent"
           >
             {open ? "Hide" : "Details"}
           </button>
@@ -209,7 +209,7 @@ export default function PortfolioPage() {
           <button
             type="button"
             onClick={() => setAdding(true)}
-            className="h-10 rounded-lg bg-accent px-5 text-[15px] font-bold text-on-accent transition-opacity hover:opacity-90"
+            className="h-10 rounded-lg bg-accent px-5 text-[0.9375rem] font-bold text-on-accent transition-opacity hover:opacity-90"
           >
             + Add a stock
           </button>

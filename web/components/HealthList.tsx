@@ -45,7 +45,7 @@ export function HealthList({ items }: { items: Observation[] }) {
                   <t.Icon className="h-3.5 w-3.5" />
                   {t.word}
                 </span>
-                <span className="text-[15px] leading-relaxed text-ink">{o.text}</span>
+                <span className="text-[0.9375rem] leading-relaxed text-ink">{o.text}</span>
               </li>
             );
           })}
