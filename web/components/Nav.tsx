@@ -17,7 +17,22 @@ export function Nav() {
   const pathname = usePathname();
   const router = useRouter();
   const [q, setQ] = useState("");
+  const [authRequired, setAuthRequired] = useState(false);
   const input = useRef<HTMLInputElement>(null);
+
+  // With no FAMILY_PASSWORD on the server the site is open, and "Sign out" would do nothing:
+  // only offer it when there is actually a session to end.
+  useEffect(() => {
+    let cancelled = false;
+    api<{ auth_required: boolean }>("/me")
+      .then((me) => {
+        if (!cancelled) setAuthRequired(me.auth_required);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [pathname]);
 
   // "/" focuses search from anywhere, the way most data tools behave
   useEffect(() => {
@@ -94,18 +109,20 @@ export function Nav() {
             </kbd>
           </form>
           <ThemeToggle />
-          <button
-            type="button"
-            onClick={async () => {
-              await api("/logout", { method: "POST" }).catch(() => undefined);
-              router.push("/login");
-            }}
-            aria-label="Sign out"
-            title="Sign out"
-            className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-ink-3 transition-colors hover:bg-surface-2 hover:text-ink"
-          >
-            <LogOut />
-          </button>
+          {authRequired && (
+            <button
+              type="button"
+              onClick={async () => {
+                await api("/logout", { method: "POST" }).catch(() => undefined);
+                router.push("/login");
+              }}
+              aria-label="Sign out"
+              title="Sign out"
+              className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-ink-3 transition-colors hover:bg-surface-2 hover:text-ink"
+            >
+              <LogOut />
+            </button>
+          )}
         </div>
       </div>
     </header>

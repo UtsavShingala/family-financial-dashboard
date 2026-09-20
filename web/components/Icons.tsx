@@ -3,16 +3,24 @@
 
 type P = { className?: string; title?: string };
 
-function Svg({ className = "h-4 w-4", title, children }: P & { children: React.ReactNode }) {
+const HAS_SIZE = /(^|\s)(h|w|size)-/;
+
+function Svg({ className = "", title, children }: P & { children: React.ReactNode }) {
+  // An icon is 16px unless the caller sets a size. The default must survive a caller passing
+  // only positioning or colour classes: an unsized <svg> renders at the browser default of
+  // 300x150, which is how the search icon once filled the top bar.
+  const sized = HAS_SIZE.test(className) ? className : `h-4 w-4 ${className}`;
   return (
     <svg
       viewBox="0 0 24 24"
+      width="16"
+      height="16"
       fill="none"
       stroke="currentColor"
       strokeWidth="1.75"
       strokeLinecap="round"
       strokeLinejoin="round"
-      className={`shrink-0 ${className}`}
+      className={`shrink-0 ${sized}`}
       role={title ? "img" : undefined}
       aria-label={title}
       aria-hidden={title ? undefined : true}
