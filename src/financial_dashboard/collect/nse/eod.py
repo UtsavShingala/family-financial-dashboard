@@ -7,7 +7,7 @@ only to map symbol -> ISIN. Both are kept forever under data/eod/.
 import io
 import logging
 import zipfile
-from datetime import date
+from datetime import date, datetime
 
 import polars as pl
 
@@ -29,11 +29,35 @@ def bhavcopy_path(day: date):
     return settings.data_dir / "eod" / "bhavcopy" / f"{day.isoformat()}.csv.zip"
 
 
+def file_day(data: bytes) -> date | None:
+    """The trading day written inside a delivery file (DATE1 of the first row), or None."""
+    lines = data.split(b"\n", 2)
+    if len(lines) < 2:
+        return None
+    header = [h.strip() for h in lines[0].decode("utf-8", "replace").split(",")]
+    cells = [c.strip() for c in lines[1].decode("utf-8", "replace").split(",")]
+    if "DATE1" not in header or len(cells) <= header.index("DATE1"):
+        return None
+    try:
+        return datetime.strptime(cells[header.index("DATE1")], "%d-%b-%Y").date()
+    except ValueError:
+        return None
+
+
 def fetch_delivery(day: date, client: NseClient | None = None) -> bytes | None:
-    """Download sec_bhavdata_full for the day. None if not published yet (holiday / too early)."""
+    """Download sec_bhavdata_full for the day. None if not published yet (holiday / too early).
+
+    On a holiday NSE can answer with the previous session's file under the holiday's name, so a
+    file only counts when the date written inside it is the day that was asked for.
+    """
     path = delivery_path(day)
     if path.exists():
-        return path.read_bytes()
+        data = path.read_bytes()
+        if file_day(data) == day:
+            return data
+        log.warning("delivery file %s holds %s, discarding it", path.name, file_day(data))
+        path.unlink()
+        return None
     own = client is None
     client = client or NseClient()
     try:
@@ -44,6 +68,9 @@ def fetch_delivery(day: date, client: NseClient | None = None) -> bytes | None:
             client.close()
     if data is None or not data.startswith(b"SYMBOL"):
         log.info("delivery file not available for %s", day)
+        return None
+    if file_day(data) != day:
+        log.info("delivery file for %s holds %s: market was closed", day, file_day(data))
         return None
     save_raw(path, data)
     return data
