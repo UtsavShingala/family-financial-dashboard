@@ -228,3 +228,29 @@ export interface PortfolioResponse {
   };
   positions: Position[];
 }
+
+export interface PerformanceResponse {
+  owner: string | null;
+  from?: string;
+  to?: string;
+  sessions: number;
+  history: { date: string; value: number; invested: number }[];
+  periods: {
+    key: "1w" | "1m" | "3m" | "6m" | "1y";
+    pct: number | null;
+    benchmark_pct: number | null;
+    lots_covered: number;
+    lots_total: number;
+  }[];
+  benchmark: {
+    name: string;
+    invested: number;
+    stocks_value: number;
+    benchmark_value: number;
+    stocks_pct: number | null;
+    benchmark_pct: number | null;
+    ahead_by: number | null;
+    lots_covered: number;
+    lots_skipped: number;
+  } | null;
+}

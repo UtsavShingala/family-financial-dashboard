@@ -5,6 +5,7 @@ import { useState } from "react";
 import { LiquidityBadge } from "@/components/Badges";
 import { HoldingForm } from "@/components/HoldingForm";
 import { ArrowDownRight, ArrowUpRight, Minus } from "@/components/Icons";
+import { PerformancePanel } from "@/components/PerformancePanel";
 import { CardSkeletons, Empty, ErrorNote, Honesty } from "@/components/States";
 import { Card, Chip, PageHeader, SectionTitle, StatTile, segmentBtn, segmentWrap } from "@/components/ui";
 import { useApi } from "@/components/useApi";
@@ -276,6 +277,8 @@ export default function PortfolioPage() {
                   ))}
                 </ul>
               </Card>
+
+              <PerformancePanel owner={owner} version={version} />
             </>
           )}
         </div>
