@@ -31,6 +31,11 @@ def get_portfolio(owner: str | None = None) -> dict:
     return read_portfolio.portfolio(owner=owner or None)
 
 
+@router.get("/performance")
+def get_performance(owner: str | None = None) -> dict:
+    return read_portfolio.performance(owner=owner or None)
+
+
 @router.post("/holdings", status_code=201)
 def add_holding(body: NewLotIn) -> dict:
     try:
