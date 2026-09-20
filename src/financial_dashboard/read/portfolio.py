@@ -1,11 +1,23 @@
 """The portfolio page: every holding priced at the last close, one line per company."""
 
-from datetime import timedelta
+from dataclasses import asdict
+from datetime import date, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 
-from financial_dashboard.db.models import DailyBar, Holding, Instrument
+from financial_dashboard.core.time import today_ist
+from financial_dashboard.db.models import (
+    Announcement,
+    AnnouncementExtract,
+    AnnouncementScore,
+    BoardMeeting,
+    BulkBlockDeal,
+    DailyBar,
+    Holding,
+    Instrument,
+)
 from financial_dashboard.db.session import session
+from financial_dashboard.portfolio.health import HoldingFacts, check
 from financial_dashboard.portfolio.holdings import Lot, Quote, add_weights, position, totals
 from financial_dashboard.portfolio.performance import (
     Bar,
@@ -14,6 +26,7 @@ from financial_dashboard.portfolio.performance import (
     basket_return,
     value_history,
 )
+from financial_dashboard.read.calendar import is_results_meeting
 from financial_dashboard.read.events import display_symbol
 from financial_dashboard.read.stock import cap_bucket
 
@@ -78,7 +91,12 @@ def portfolio(owner: str | None = None) -> dict:
             )
             positions.append(p)
 
-    add_weights(positions)
+        add_weights(positions)
+        bench = _series(s, BENCHMARK_SYMBOL)
+        today = today_ist()
+        for p, (i, _) in zip(positions, by_isin.values(), strict=True):
+            p["health"] = [asdict(o) for o in check(_facts(s, i, p, bench, today))]
+
     positions.sort(key=lambda p: (p["value"] is None, -(p["value"] or p["invested"])))
     return {"owner": owner, "owners": owners, "totals": totals(positions), "positions": positions}
 
@@ -143,3 +161,88 @@ def performance(owner: str | None = None) -> dict:
         "periods": periods,
         "benchmark": {"name": BENCHMARK_NAME, **against_benchmark(lots, series, bench, end)},
     }
+
+
+FILING_LOOKBACK_DAYS = 14
+DEAL_LOOKBACK_DAYS = 30
+QUIET_TIERS = ("NOT_MATERIAL",)
+
+
+def _facts(s, i: Instrument, p: dict, bench: Series, today: date) -> HoldingFacts:
+    """Gather what the health rules need for one company. Small, indexed queries only."""
+    series = _series(s, i.nse_symbol) if i.nse_symbol else Series([])
+
+    match = [BoardMeeting.isin == i.isin]
+    if i.nse_symbol:
+        match.append(BoardMeeting.symbol == i.nse_symbol)
+    meetings = s.scalars(
+        select(BoardMeeting)
+        .where(or_(*match), BoardMeeting.meeting_date >= today)
+        .order_by(BoardMeeting.meeting_date)
+        .limit(5)
+    ).all()
+    results_in = next(
+        (
+            (m.meeting_date - today).days
+            for m in meetings
+            if is_results_meeting(m.purpose, m.description)
+        ),
+        None,
+    )
+
+    filings = s.execute(
+        select(Announcement.filed_on, Announcement.event_type, AnnouncementExtract.value_cr)
+        .join(AnnouncementScore, AnnouncementScore.announcement_id == Announcement.id)
+        .outerjoin(AnnouncementExtract, AnnouncementExtract.announcement_id == Announcement.id)
+        .where(
+            Announcement.isin == i.isin,
+            Announcement.event_type.is_not(None),
+            Announcement.revision_of.is_(None),
+            Announcement.filed_on >= today - timedelta(days=FILING_LOOKBACK_DAYS),
+            AnnouncementScore.tier.not_in(QUIET_TIERS),
+        )
+        .order_by(Announcement.filed_at.desc())
+        .limit(2)
+    ).all()
+
+    deals = (
+        s.scalars(
+            select(BulkBlockDeal)
+            .where(
+                BulkBlockDeal.symbol == i.nse_symbol,
+                BulkBlockDeal.date >= today - timedelta(days=DEAL_LOOKBACK_DAYS),
+            )
+            .order_by(BulkBlockDeal.date.desc())
+            .limit(2)
+        ).all()
+        if i.nse_symbol
+        else []
+    )
+
+    return HoldingFacts(
+        series=series,
+        today=today,
+        pnl_pct=p["pnl_pct"],
+        weight_pct=p["weight_pct"],
+        is_sme=bool(i.is_sme),
+        is_illiquid=bool(i.is_illiquid),
+        bench=bench,
+        results_in_days=results_in,
+        recent_filings=[
+            {
+                "label": f.event_type.replace("_", " ").lower()
+                + (f" worth ₹{f.value_cr:,.0f} cr" if f.value_cr else ""),
+                "days_ago": (today - f.filed_on).days,
+            }
+            for f in filings
+        ],
+        recent_deals=[
+            {
+                "client": d.client_name.title()[:60],
+                "side": d.buy_sell[:1].upper(),
+                "value_cr": d.qty * d.price / 1e7,
+                "days_ago": (today - d.date).days,
+            }
+            for d in deals
+        ],
+    )

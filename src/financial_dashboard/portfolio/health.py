@@ -131,7 +131,8 @@ def against_index(f: HoldingFacts) -> list[Observation]:
     b0, b1 = f.bench.at(start), f.bench.at(f.today)
     if not (a0 and a1 and b0 and b1):
         return []
-    stock, index = _pct(a1, a0), _pct(b1, b0)
+    # rounded first, so the three numbers in the sentence always add up
+    stock, index = round(_pct(a1, a0)), round(_pct(b1, b0))
     diff = stock - index
     if abs(diff) < LAG_INDEX_PCT:
         return []

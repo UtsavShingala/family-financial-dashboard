@@ -210,6 +210,13 @@ export interface Position {
   day_change_pct: number | null;
   weight_pct: number | null;
   lots: Lot[];
+  health: Observation[];
+}
+
+export interface Observation {
+  code: string;
+  tone: "caution" | "good" | "info";
+  text: string;
 }
 
 export interface PortfolioResponse {
