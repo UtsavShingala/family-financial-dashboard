@@ -1,0 +1,133 @@
+"""Price history backfill: one NSE delivery file per past trading day, slowly.
+
+Deliberately gentle on the machine and on NSE: one day at a time, a pause between days, one
+small transaction per day, nothing held in memory between days. It can be stopped at any point
+and run again; days already in daily_bar are skipped, and so are days NSE had no file for
+(exchange holidays), which are remembered in data/eod/closed_days.txt.
+
+Only the delivery file is fetched. The ISIN comes from the instrument table, which halves the
+downloads compared with the daily job.
+"""
+
+import logging
+import time
+from collections.abc import Callable
+from datetime import date, timedelta
+
+from sqlalchemy import select
+
+from financial_dashboard.collect.nse import eod
+from financial_dashboard.collect.nse.client import NseClient
+from financial_dashboard.core.settings import settings
+from financial_dashboard.core.time import today_ist
+from financial_dashboard.db.models import DailyBar, Instrument
+from financial_dashboard.db.session import session, upsert
+
+log = logging.getLogger(__name__)
+
+MAX_EMPTY_STREAK = 3
+MAX_FAILS_IN_A_ROW = 4
+
+
+def closed_days_path():
+    return settings.data_dir / "eod" / "closed_days.txt"
+
+
+def load_closed_days() -> set[date]:
+    path = closed_days_path()
+    if not path.exists():
+        return set()
+    return {date.fromisoformat(x) for x in path.read_text(encoding="utf-8").split()}
+
+
+def remember_closed_day(day: date) -> None:
+    path = closed_days_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a", encoding="utf-8") as f:
+        f.write(day.isoformat() + "\n")
+
+
+def plan_days(today: date, days_back: int, have: set[date], closed: set[date]) -> list[date]:
+    """Pure: weekdays in the window we still need, newest first so recent history fills first."""
+    out = []
+    for i in range(1, days_back + 1):
+        d = today - timedelta(days=i)
+        if d.weekday() < 5 and d not in have and d not in closed:
+            out.append(d)
+    return out
+
+
+def backfill_prices(
+    days_back: int = 370,
+    max_days: int | None = None,
+    pause_s: float = 20.0,
+    sleep: Callable[[float], None] = time.sleep,
+) -> dict:
+    today = today_ist()
+    with session() as s:
+        have = set(s.scalars(select(DailyBar.date).distinct()))
+        isin_by_symbol = dict(
+            s.execute(
+                select(Instrument.nse_symbol, Instrument.isin).where(
+                    Instrument.nse_symbol.is_not(None)
+                )
+            ).all()
+        )
+    todo = plan_days(today, days_back, have, load_closed_days())
+    if max_days is not None:
+        todo = todo[:max_days]
+    log.info("price backfill: %d days to fetch, %.0f s apart", len(todo), pause_s)
+
+    loaded = closed = rows_total = 0
+    failed: list[str] = []
+    note = ""
+    # "No file" normally means an exchange holiday, but it is also what a block page looks like.
+    # Real holidays never run three weekdays in a row, so a streak is only written down once a
+    # later day loads, and a streak of three ends the run without recording anything.
+    streak: list[date] = []
+    fails_in_a_row = 0
+    client = NseClient()
+    try:
+        for n, day in enumerate(todo):
+            if n:
+                sleep(pause_s)
+            try:
+                data = eod.fetch_delivery(day, client)
+                if data is None:
+                    streak.append(day)
+                    if len(streak) >= MAX_EMPTY_STREAK:
+                        note = f"stopped: no file for {len(streak)} weekdays in a row from {day}"
+                        log.warning("price backfill %s", note)
+                        break
+                    continue
+                for d in streak:
+                    remember_closed_day(d)
+                closed += len(streak)
+                streak = []
+                rows = [
+                    dict(r, isin=isin_by_symbol.get(r["symbol"]))
+                    for r in eod.parse_delivery(data, day).to_dicts()
+                ]
+                with session() as s:
+                    rows_total += upsert(s, DailyBar, rows, ["symbol", "date"])
+                loaded += 1
+                log.info("price backfill: %s loaded (%d of %d)", day, n + 1, len(todo))
+            except Exception:  # one bad day must not end a run that takes hours
+                log.exception("price backfill: %s failed, moving on", day)
+                failed.append(day.isoformat())
+                fails_in_a_row += 1
+                if fails_in_a_row >= MAX_FAILS_IN_A_ROW:  # network down or NSE refusing us
+                    note = f"stopped: {fails_in_a_row} days failed in a row at {day}"
+                    break
+            else:
+                fails_in_a_row = 0
+    finally:
+        client.close()
+    return {
+        "planned": len(todo),
+        "loaded_days": loaded,
+        "closed_days": closed,
+        "failed_days": ",".join(failed),
+        "upserted": rows_total,
+        "note": note,
+    }

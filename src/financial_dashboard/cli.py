@@ -159,6 +159,19 @@ def reconcile(days: int = typer.Option(7, help="how many days back to verify")) 
         raise typer.Exit(1)
 
 
+@app.command("backfill-prices")
+def backfill_prices(
+    days_back: int = typer.Option(370, help="how far back to go, in calendar days"),
+    max_days: int = typer.Option(None, help="stop after this many days (for a trial run)"),
+    pause: float = typer.Option(20.0, help="seconds to wait between days"),
+) -> None:
+    """Load past NSE daily prices, one day at a time. Safe to stop and run again."""
+    from financial_dashboard.jobs.backfill import backfill_prices as run
+    from financial_dashboard.jobs.runner import run_job
+
+    typer.echo(run_job("backfill_prices", run, days_back, max_days, pause))
+
+
 @app.command()
 def outcomes() -> None:
     """Compute forward returns (1d / 5d / 20d vs market) for scored events."""
