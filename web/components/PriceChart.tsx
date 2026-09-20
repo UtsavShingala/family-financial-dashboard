@@ -9,6 +9,7 @@ import type { Bar } from "@/lib/types";
 // not green or red: direction is already stated by the delta beside the price.
 
 const H = 300; // includes the x-axis band, so the card never scrolls
+const TIP_H = 84; // tallest the tooltip gets, for the flip decision only
 const PAD = { top: 14, right: 64, bottom: 30, left: 8 };
 
 function niceTicks(min: number, max: number, count = 4): number[] {
@@ -62,66 +63,75 @@ export function PriceChart({ bars }: { bars: Bar[] }) {
   const xLabels = [...new Set([0, Math.floor(last / 2), last])];
   const active = hover ?? last;
   const a = pts[active];
-  const tipLeft = Math.min(Math.max(x(active) - 70, 0), width - 150);
+  const tipLeft = Math.min(Math.max(x(active) - 75, 0), width - 150);
+  // The tooltip sits just above the hovered point and follows the line. When the point is too
+  // near the top for it to fit, it flips below the point instead.
+  const tipAbove = y(a.close) > TIP_H + 16;
 
   return (
-    <div ref={wrap} className="relative w-full select-none">
-      <svg
-        width={width}
-        height={H}
-        role="img"
-        aria-label={`Closing price over ${pts.length} sessions, from ${price(pts[0].close)} to ${price(pts[last].close)}`}
-        onPointerMove={(e) => {
-          const box = e.currentTarget.getBoundingClientRect();
-          const rel = (e.clientX - box.left - PAD.left) / iw;
-          setHover(Math.min(last, Math.max(0, Math.round(rel * last))));
-        }}
-        onPointerLeave={() => setHover(null)}
-      >
-        {ticks.map((t) => (
-          <g key={t}>
-            <line x1={PAD.left} x2={PAD.left + iw} y1={y(t)} y2={y(t)} stroke="var(--line)" strokeWidth="1" />
+    <div ref={wrap} className="w-full select-none">
+      <div className="relative">
+        <svg
+          width={width}
+          height={H}
+          role="img"
+          aria-label={`Closing price over ${pts.length} sessions, from ${price(pts[0].close)} to ${price(pts[last].close)}`}
+          onPointerMove={(e) => {
+            const box = e.currentTarget.getBoundingClientRect();
+            const rel = (e.clientX - box.left - PAD.left) / iw;
+            setHover(Math.min(last, Math.max(0, Math.round(rel * last))));
+          }}
+          onPointerLeave={() => setHover(null)}
+        >
+          {ticks.map((t) => (
+            <g key={t}>
+              <line x1={PAD.left} x2={PAD.left + iw} y1={y(t)} y2={y(t)} stroke="var(--line)" strokeWidth="1" />
+              <text
+                x={PAD.left + iw + 8}
+                y={y(t) + 4}
+                fontSize="12.5"
+                fill="var(--ink-3)"
+                style={{ fontVariantNumeric: "tabular-nums" }}
+              >
+                {t.toLocaleString("en-IN")}
+              </text>
+            </g>
+          ))}
+          {xLabels.map((i) => (
             <text
-              x={PAD.left + iw + 8}
-              y={y(t) + 4}
+              key={i}
+              x={x(i)}
+              y={H - 6}
               fontSize="12.5"
               fill="var(--ink-3)"
-              style={{ fontVariantNumeric: "tabular-nums" }}
+              textAnchor={i === 0 ? "start" : i === last ? "end" : "middle"}
             >
-              {t.toLocaleString("en-IN")}
+              {shortDate(pts[i].date)}
             </text>
-          </g>
-        ))}
-        {xLabels.map((i) => (
-          <text
-            key={i}
-            x={x(i)}
-            y={H - 6}
-            fontSize="12.5"
-            fill="var(--ink-3)"
-            textAnchor={i === 0 ? "start" : i === last ? "end" : "middle"}
-          >
-            {shortDate(pts[i].date)}
-          </text>
-        ))}
-        <path d={area} fill="var(--accent)" opacity="0.1" />
-        <path d={line} fill="none" stroke="var(--accent)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
-        {hover !== null && (
-          <line x1={x(active)} x2={x(active)} y1={PAD.top} y2={PAD.top + ih} stroke="var(--line-strong)" strokeWidth="1" />
-        )}
-        <circle cx={x(active)} cy={y(a.close)} r="4.5" fill="var(--accent)" stroke="var(--surface)" strokeWidth="2" />
-      </svg>
+          ))}
+          <path d={area} fill="var(--accent)" opacity="0.1" />
+          <path d={line} fill="none" stroke="var(--accent)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+          {hover !== null && (
+            <line x1={x(active)} x2={x(active)} y1={PAD.top} y2={PAD.top + ih} stroke="var(--line-strong)" strokeWidth="1" />
+          )}
+          <circle cx={x(active)} cy={y(a.close)} r="4.5" fill="var(--accent)" stroke="var(--surface)" strokeWidth="2" />
+        </svg>
 
-      {hover !== null && (
-        <div
-          className="pointer-events-none absolute top-0 w-[150px] rounded-xl border border-line bg-surface px-3.5 py-2.5 text-xs shadow-card"
-          style={{ left: tipLeft }}
-        >
-          <div className="text-ink-3">{shortDate(a.date)}</div>
-          <div className="text-lg font-bold tracking-tight">{price(a.close)}</div>
-          {a.deliv_pct !== null && <div className="text-ink-3">{a.deliv_pct.toFixed(0)}% taken for delivery</div>}
-        </div>
-      )}
+        {hover !== null && (
+          <div
+            className="pointer-events-none absolute w-[150px] rounded-xl border border-line bg-surface px-3.5 py-2.5 text-xs shadow-card"
+            style={{
+              left: tipLeft,
+              top: tipAbove ? y(a.close) - 14 : y(a.close) + 14,
+              transform: tipAbove ? "translateY(-100%)" : undefined,
+            }}
+          >
+            <div className="text-ink-3">{shortDate(a.date)}</div>
+            <div className="text-lg font-bold tracking-tight">{price(a.close)}</div>
+            {a.deliv_pct !== null && <div className="text-ink-3">{a.deliv_pct.toFixed(0)}% taken for delivery</div>}
+          </div>
+        )}
+      </div>
 
       <details className="mt-3 text-sm">
         <summary className="cursor-pointer text-ink-3 hover:text-ink-2">Show as a table</summary>

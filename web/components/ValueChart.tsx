@@ -15,6 +15,7 @@ export interface ValuePoint {
 }
 
 const H = 300;
+const TIP_H = 112; // tallest the tooltip gets, for the flip decision only
 const PAD = { top: 14, right: 72, bottom: 30, left: 8 };
 
 function niceTicks(min: number, max: number, count = 4): number[] {
@@ -85,7 +86,11 @@ export function ValueChart({ points }: { points: ValuePoint[] }) {
   const xLabels = [...new Set([0, Math.floor(last / 2), last])];
   const active = hover ?? last;
   const a = points[active];
-  const tipLeft = Math.min(Math.max(x(active) - 90, 0), width - 190);
+  const tipLeft = Math.min(Math.max(x(active) - 95, 0), width - 190);
+  // The tooltip sits just above the hovered point and follows the line. When the point is too
+  // near the top for it to fit, it flips below the point instead.
+  const tipY = y(a.value); // anchored to the subject line, not the reference line
+  const tipAbove = tipY > TIP_H + 16;
 
   return (
     <div ref={wrap} className="relative w-full select-none">
@@ -100,61 +105,67 @@ export function ValueChart({ points }: { points: ValuePoint[] }) {
         </span>
       </div>
 
-      <svg
-        width={width}
-        height={H}
-        role="img"
-        aria-label={`Portfolio value over ${points.length} sessions, from ${rupees(points[0].value)} to ${rupees(points[last].value)}`}
-        onPointerMove={(e) => {
-          const box = e.currentTarget.getBoundingClientRect();
-          const rel = (e.clientX - box.left - PAD.left) / iw;
-          setHover(Math.min(last, Math.max(0, Math.round(rel * last))));
-        }}
-        onPointerLeave={() => setHover(null)}
-      >
-        {ticks.map((t) => (
-          <g key={t}>
-            <line x1={PAD.left} x2={PAD.left + iw} y1={y(t)} y2={y(t)} stroke="var(--line)" strokeWidth="1" />
-            <text x={PAD.left + iw + 8} y={y(t) + 4} fontSize="12.5" fill="var(--ink-3)" style={{ fontVariantNumeric: "tabular-nums" }}>
-              ₹{shortRupees(t)}
-            </text>
-          </g>
-        ))}
-        {xLabels.map((i) => (
-          <text key={i} x={x(i)} y={H - 6} fontSize="12.5" fill="var(--ink-3)" textAnchor={i === 0 ? "start" : i === last ? "end" : "middle"}>
-            {shortDate(points[i].date)}
-          </text>
-        ))}
-        <path d={area} fill="var(--accent)" opacity="0.08" />
-        <path d={path("invested", true)} fill="none" stroke="var(--ink-3)" strokeWidth="2" strokeDasharray="5 4" />
-        <path d={valueLine} fill="none" stroke="var(--accent)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
-        {hover !== null && (
-          <line x1={x(active)} x2={x(active)} y1={PAD.top} y2={PAD.top + ih} stroke="var(--line-strong)" strokeWidth="1" />
-        )}
-        <circle cx={x(active)} cy={y(a.invested)} r="3.5" fill="var(--ink-3)" stroke="var(--surface)" strokeWidth="2" />
-        <circle cx={x(active)} cy={y(a.value)} r="4.5" fill="var(--accent)" stroke="var(--surface)" strokeWidth="2" />
-      </svg>
-
-      {hover !== null && (
-        <div
-          className="pointer-events-none absolute top-8 w-[190px] rounded-xl border border-line bg-surface px-3.5 py-2.5 text-xs shadow-card"
-          style={{ left: tipLeft }}
+      <div className="relative">
+        <svg
+          width={width}
+          height={H}
+          role="img"
+          aria-label={`Portfolio value over ${points.length} sessions, from ${rupees(points[0].value)} to ${rupees(points[last].value)}`}
+          onPointerMove={(e) => {
+            const box = e.currentTarget.getBoundingClientRect();
+            const rel = (e.clientX - box.left - PAD.left) / iw;
+            setHover(Math.min(last, Math.max(0, Math.round(rel * last))));
+          }}
+          onPointerLeave={() => setHover(null)}
         >
-          <div className="text-ink-3">{shortDate(a.date)}</div>
-          <div className="mt-1 flex justify-between gap-3">
-            <span className="text-ink-2">Worth</span>
-            <span className="text-sm font-bold tabular-nums">{rupees(a.value)}</span>
+          {ticks.map((t) => (
+            <g key={t}>
+              <line x1={PAD.left} x2={PAD.left + iw} y1={y(t)} y2={y(t)} stroke="var(--line)" strokeWidth="1" />
+              <text x={PAD.left + iw + 8} y={y(t) + 4} fontSize="12.5" fill="var(--ink-3)" style={{ fontVariantNumeric: "tabular-nums" }}>
+                ₹{shortRupees(t)}
+              </text>
+            </g>
+          ))}
+          {xLabels.map((i) => (
+            <text key={i} x={x(i)} y={H - 6} fontSize="12.5" fill="var(--ink-3)" textAnchor={i === 0 ? "start" : i === last ? "end" : "middle"}>
+              {shortDate(points[i].date)}
+            </text>
+          ))}
+          <path d={area} fill="var(--accent)" opacity="0.08" />
+          <path d={path("invested", true)} fill="none" stroke="var(--ink-3)" strokeWidth="2" strokeDasharray="5 4" />
+          <path d={valueLine} fill="none" stroke="var(--accent)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+          {hover !== null && (
+            <line x1={x(active)} x2={x(active)} y1={PAD.top} y2={PAD.top + ih} stroke="var(--line-strong)" strokeWidth="1" />
+          )}
+          <circle cx={x(active)} cy={y(a.invested)} r="3.5" fill="var(--ink-3)" stroke="var(--surface)" strokeWidth="2" />
+          <circle cx={x(active)} cy={y(a.value)} r="4.5" fill="var(--accent)" stroke="var(--surface)" strokeWidth="2" />
+        </svg>
+
+        {hover !== null && (
+          <div
+            className="pointer-events-none absolute w-[190px] rounded-xl border border-line bg-surface px-3.5 py-2.5 text-xs shadow-card"
+            style={{
+              left: tipLeft,
+              top: tipAbove ? tipY - 14 : tipY + 14,
+              transform: tipAbove ? "translateY(-100%)" : undefined,
+            }}
+          >
+            <div className="text-ink-3">{shortDate(a.date)}</div>
+            <div className="mt-1 flex justify-between gap-3">
+              <span className="text-ink-2">Worth</span>
+              <span className="text-sm font-bold tabular-nums">{rupees(a.value)}</span>
+            </div>
+            <div className="flex justify-between gap-3">
+              <span className="text-ink-2">Put in</span>
+              <span className="text-sm font-semibold tabular-nums">{rupees(a.invested)}</span>
+            </div>
+            <div className="mt-1 flex justify-between gap-3 border-t border-line pt-1">
+              <span className="text-ink-2">Difference</span>
+              <span className="text-sm font-bold tabular-nums">{signedRupees(a.value - a.invested)}</span>
+            </div>
           </div>
-          <div className="flex justify-between gap-3">
-            <span className="text-ink-2">Put in</span>
-            <span className="text-sm font-semibold tabular-nums">{rupees(a.invested)}</span>
-          </div>
-          <div className="mt-1 flex justify-between gap-3 border-t border-line pt-1">
-            <span className="text-ink-2">Difference</span>
-            <span className="text-sm font-bold tabular-nums">{signedRupees(a.value - a.invested)}</span>
-          </div>
-        </div>
-      )}
+        )}
+      </div>
 
       <details className="mt-3 text-sm">
         <summary className="cursor-pointer text-ink-3 hover:text-ink-2">Show as a table</summary>
