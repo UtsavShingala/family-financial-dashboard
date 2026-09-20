@@ -21,6 +21,23 @@ _KEYWORDS = re.compile(
 )
 _WINDOW = 160  # characters of context on each side of a match, used as evidence
 
+# A company's order BOOK (everything it has yet to execute) is a stock; a new order is a flow.
+# Filings routinely quote both: "order book increased from ₹2,135 cr to ₹2,433 cr, an addition of
+# ₹298 cr". Sizing the event by the book overstates it many times over, so an amount is treated
+# as a book figure when the nearest cue before it talks about the book rather than the new order.
+_BOOK_CUE = re.compile(
+    r"order\s*-?\s*book|orderbook|order backlog|order pipeline|unexecuted orders?|"
+    r"outstanding orders?|cumulative orders?|total orders? (?:in hand|book)|orders? in hand",
+    re.IGNORECASE,
+)
+_FLOW_CUE = re.compile(
+    r"addition of|additional|incremental|fresh orders?|new orders?|worth|valued at|"
+    r"value of the (?:said |above |new )?(?:order|contract|work|project)|order value|"
+    r"contract value|amounting to|aggregating|total consideration|consideration of|for a sum of",
+    re.IGNORECASE,
+)
+_CUE_REACH = 140  # how far back from the amount a cue still counts
+
 _INR = {"rs", "rs.", "inr", "₹", "rupees"}
 
 
@@ -69,14 +86,37 @@ def _to_crore(amount: float, unit: str) -> float:
 
 
 def _window(text: str, start: int, end: int) -> str:
+    """Context around a match, cut on whole words so a quote never starts or ends mid-word."""
     lo, hi = max(0, start - _WINDOW), min(len(text), end + _WINDOW)
+    if lo > 0:
+        nxt = text.find(" ", lo, start)
+        lo = nxt + 1 if nxt != -1 else lo
+    if hi < len(text):
+        prev = text.rfind(" ", end, hi)
+        hi = prev if prev != -1 else hi
     return " ".join(text[lo:hi].split())
+
+
+def _last(pattern: re.Pattern[str], text: str) -> int:
+    pos = -1
+    for m in pattern.finditer(text):
+        pos = m.end()
+    return pos
+
+
+def is_book_figure(flat: str, start: int) -> bool:
+    """True when the nearest cue before the amount is about the order book, not a new order."""
+    before = flat[max(0, start - _CUE_REACH) : start]
+    book = _last(_BOOK_CUE, before)
+    return book != -1 and book > _last(_FLOW_CUE, before)
 
 
 def _candidates(text: str, source: str) -> list[OrderValue]:
     flat = " ".join(text.split())
     out: list[OrderValue] = []
     for m in _AMOUNT.finditer(flat):
+        if is_book_figure(flat, m.start()):
+            continue
         try:
             amount = float(m.group("num").replace(",", ""))
         except ValueError:

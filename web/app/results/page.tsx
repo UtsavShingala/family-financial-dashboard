@@ -2,103 +2,155 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { Empty, ErrorNote, Loading } from "@/components/States";
+import { CardSkeletons, Empty, ErrorNote } from "@/components/States";
+import { Card, Chip, PageHeader, SectionTitle } from "@/components/ui";
 import { useApi } from "@/components/useApi";
 import { qs } from "@/lib/api";
-import { crore, shortDate } from "@/lib/format";
+import { crore, inDays, shortDate, weekday } from "@/lib/format";
 import type { ResultsResponse } from "@/lib/types";
 
-const box = "rounded-lg border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900";
+type Meeting = ResultsResponse["meetings"][number];
+type Action = ResultsResponse["corporate_actions"][number];
 
-function when(days: number): string {
-  if (days === 0) return "today";
-  if (days === 1) return "tomorrow";
-  return `in ${days} days`;
+/** NSE often sends two notices for one meeting. Show one row per company per day. */
+function mergeMeetings(list: Meeting[]): Meeting[] {
+  const bySymbol = new Map<string, Meeting>();
+  for (const m of list) {
+    const seen = bySymbol.get(m.symbol);
+    if (!seen) {
+      bySymbol.set(m.symbol, m);
+      continue;
+    }
+    bySymbol.set(m.symbol, {
+      ...seen,
+      is_results: seen.is_results || m.is_results,
+      description:
+        (m.description?.length ?? 0) > (seen.description?.length ?? 0) ? m.description : seen.description,
+    });
+  }
+  return [...bySymbol.values()];
+}
+
+function groupBy<T>(rows: T[], key: (r: T) => string): [string, T[]][] {
+  const out = new Map<string, T[]>();
+  for (const r of rows) out.set(key(r), [...(out.get(key(r)) ?? []), r]);
+  return [...out.entries()];
+}
+
+function DayHeader({ date, daysAway, count }: { date: string; daysAway: number; count: number }) {
+  return (
+    <div className="flex items-baseline justify-between gap-3 border-b border-line bg-surface-2/60 px-4 py-2.5">
+      <div className="text-sm">
+        <span className="font-semibold">{shortDate(date)}</span>{" "}
+        <span className="text-ink-3">
+          {weekday(date)} · {inDays(daysAway)}
+        </span>
+      </div>
+      <span className="text-xs text-ink-3">{count}</span>
+    </div>
+  );
+}
+
+/** Pull the rupee amount out of "Dividend - Rs 65 Per Share" so it can be emphasised. */
+function splitAmount(subject: string): { label: string; amount: string | null } {
+  const m = subject.match(/^(.*?)[-–]\s*(R[se]\.?\s*[\d.,]+\s*(?:per share)?)\s*$/i);
+  return m ? { label: m[1].trim(), amount: m[2].replace(/\s+/g, " ").trim() } : { label: subject, amount: null };
 }
 
 export default function CalendarPage() {
   const [resultsOnly, setResultsOnly] = useState(true);
-  const { data, error, loading } = useApi<ResultsResponse>(
+  const { data, error, loading, stale } = useApi<ResultsResponse>(
     `/results${qs({ days: 14, results_only: resultsOnly })}`,
   );
 
-  // group meetings by date, keeping the API's order (largest companies first within a day)
-  const byDate = new Map<string, ResultsResponse["meetings"]>();
-  for (const m of data?.meetings ?? []) {
-    byDate.set(m.meeting_date, [...(byDate.get(m.meeting_date) ?? []), m]);
-  }
+  const meetingDays = groupBy(data?.meetings ?? [], (m) => m.meeting_date).map(
+    ([date, list]) => [date, mergeMeetings(list)] as const,
+  );
+  const actionDays = groupBy<Action>(data?.corporate_actions ?? [], (c) => c.ex_date);
 
   return (
-    <div className="space-y-5">
-      <div>
-        <h1 className="text-xl font-semibold">Calendar: next 14 days</h1>
-        <p className="text-sm text-zinc-500">
-          Companies must tell the exchange in advance when their board meets. Results days are when
-          prices move most.
-        </p>
-      </div>
-      <label className="flex items-center gap-2 text-sm text-zinc-600 dark:text-zinc-300">
-        <input
-          type="checkbox"
-          checked={resultsOnly}
-          onChange={(e) => setResultsOnly(e.target.checked)}
-          className="h-4 w-4"
-        />
-        Only meetings about financial results
-      </label>
+    <div className="space-y-6">
+      <PageHeader
+        title="Calendar"
+        subtitle="The next 14 days. Companies must tell the exchange in advance when their board meets, and results days are when prices move most."
+      >
+        <div className="inline-flex h-9 rounded-lg border border-line bg-surface p-0.5 text-sm" role="group" aria-label="Which meetings">
+          {[
+            { v: true, label: "Results only" },
+            { v: false, label: "All meetings" },
+          ].map((o) => (
+            <button
+              key={o.label}
+              type="button"
+              aria-pressed={resultsOnly === o.v}
+              onClick={() => setResultsOnly(o.v)}
+              className={`rounded-md px-3 transition-colors ${
+                resultsOnly === o.v ? "bg-surface-2 font-medium text-ink" : "text-ink-3 hover:text-ink"
+              }`}
+            >
+              {o.label}
+            </button>
+          ))}
+        </div>
+      </PageHeader>
 
-      {loading && <Loading what="Loading the calendar" />}
       {error && <ErrorNote message={error} />}
+      {loading && <CardSkeletons count={3} />}
 
       {data && (
-        <div className="grid gap-8 lg:grid-cols-2">
+        <div className={`grid gap-8 transition-opacity lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] ${stale ? "opacity-50" : ""}`}>
           <section className="space-y-3">
-            <h2 className="text-sm font-semibold uppercase tracking-wide text-zinc-500">Board meetings</h2>
-            {byDate.size === 0 && <Empty>None in this period.</Empty>}
-            {[...byDate.entries()].map(([date, list]) => (
-              <div key={date} className={box}>
-                <div className="border-b border-zinc-200 px-4 py-2 text-sm font-medium dark:border-zinc-800">
-                  {shortDate(date)} <span className="text-zinc-500">· {when(list[0].days_away)}</span>
-                </div>
-                <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">
+            <SectionTitle>Board meetings</SectionTitle>
+            {meetingDays.length === 0 && <Empty>No meetings in this period.</Empty>}
+            {meetingDays.map(([date, list]) => (
+              <Card key={date} className="overflow-hidden">
+                <DayHeader date={date} daysAway={list[0].days_away} count={list.length} />
+                <ul className="divide-y divide-line">
                   {list.map((m) => (
-                    <li key={`${m.symbol}-${m.purpose}`} className="px-4 py-2 text-sm">
-                      <Link href={`/stock/${encodeURIComponent(m.symbol)}`} className="font-medium hover:underline">
-                        {m.symbol}
-                      </Link>{" "}
-                      <span className="text-zinc-500">
-                        {m.name}
-                        {m.mcap_cr ? ` · ${crore(m.mcap_cr)}` : ""}
-                      </span>
-                      <div className="text-xs text-zinc-500">{m.description ?? m.purpose}</div>
+                    <li key={m.symbol} className="px-4 py-3">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <Link href={`/stock/${encodeURIComponent(m.symbol)}`} className="text-sm font-semibold hover:text-accent-ink">
+                          {m.symbol}
+                        </Link>
+                        <span className="truncate text-sm text-ink-2">{m.name}</span>
+                        {m.is_results && <Chip>Results</Chip>}
+                        {m.mcap_cr !== null && <span className="ml-auto text-xs text-ink-3">{crore(m.mcap_cr)}</span>}
+                      </div>
+                      {(m.description ?? m.purpose) && (
+                        <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-ink-3">{m.description ?? m.purpose}</p>
+                      )}
                     </li>
                   ))}
                 </ul>
-              </div>
+              </Card>
             ))}
           </section>
 
           <section className="space-y-3">
-            <h2 className="text-sm font-semibold uppercase tracking-wide text-zinc-500">
-              Dividends, splits, bonuses (ex-date)
-            </h2>
-            {data.corporate_actions.length === 0 ? (
-              <Empty>None in this period.</Empty>
-            ) : (
-              <div className={box}>
-                <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">
-                  {data.corporate_actions.map((c) => (
-                    <li key={`${c.symbol}-${c.ex_date}-${c.subject}`} className="px-4 py-2 text-sm">
-                      <span className="font-medium">{shortDate(c.ex_date)}</span>{" "}
-                      <Link href={`/stock/${encodeURIComponent(c.symbol)}`} className="hover:underline">
-                        {c.symbol}
-                      </Link>
-                      <span className="text-zinc-500"> · {c.subject}</span>
-                    </li>
-                  ))}
+            <SectionTitle>Dividends, splits, bonuses</SectionTitle>
+            <p className="text-xs text-ink-3">
+              Listed by ex-date: buy before this date to receive it.
+            </p>
+            {actionDays.length === 0 && <Empty>None in this period.</Empty>}
+            {actionDays.map(([date, list]) => (
+              <Card key={date} className="overflow-hidden">
+                <DayHeader date={date} daysAway={list[0].days_away} count={list.length} />
+                <ul className="divide-y divide-line">
+                  {list.map((c) => {
+                    const { label, amount } = splitAmount(c.subject);
+                    return (
+                      <li key={`${c.symbol}-${c.subject}`} className="flex items-baseline gap-3 px-4 py-2.5 text-sm">
+                        <Link href={`/stock/${encodeURIComponent(c.symbol)}`} className="font-semibold hover:text-accent-ink">
+                          {c.symbol}
+                        </Link>
+                        <span className="min-w-0 flex-1 truncate text-ink-3">{label}</span>
+                        {amount && <span className="shrink-0 font-medium tabular-nums">{amount}</span>}
+                      </li>
+                    );
+                  })}
                 </ul>
-              </div>
-            )}
+              </Card>
+            ))}
           </section>
         </div>
       )}

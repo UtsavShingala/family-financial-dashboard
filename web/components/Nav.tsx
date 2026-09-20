@@ -2,12 +2,14 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { LogOut, Logo, Search } from "@/components/Icons";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { api } from "@/lib/api";
 
 const LINKS = [
   { href: "/", label: "Today" },
-  { href: "/week", label: "This week" },
+  { href: "/week", label: "Worth a look" },
   { href: "/results", label: "Calendar" },
 ];
 
@@ -15,26 +17,48 @@ export function Nav() {
   const pathname = usePathname();
   const router = useRouter();
   const [q, setQ] = useState("");
+  const input = useRef<HTMLInputElement>(null);
+
+  // "/" focuses search from anywhere, the way most data tools behave
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      const typing = el && (el.tagName === "INPUT" || el.tagName === "SELECT" || el.isContentEditable);
+      if (e.key === "/" && !typing) {
+        e.preventDefault();
+        input.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   if (pathname === "/login") return null;
 
   return (
-    <header className="sticky top-0 z-10 border-b border-zinc-200 bg-white/90 backdrop-blur dark:border-zinc-800 dark:bg-zinc-950/90">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-5 gap-y-2 px-4 py-3">
-        <Link href="/" className="font-semibold tracking-tight">
-          Family Dashboard
+    <header className="sticky top-0 z-20 border-b border-line bg-page/90 backdrop-blur-md">
+      {/* Row 1: brand, search, actions. Row 2 on phones: the tabs, full width and scrollable. */}
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-3 px-3 sm:gap-x-6 sm:px-6">
+        <Link href="/" className="flex shrink-0 items-center gap-2 py-2.5 font-semibold tracking-tight" aria-label="Family Dashboard, home">
+          <Logo className="h-7 w-7" />
+          <span className="hidden min-[420px]:inline">Family Dashboard</span>
         </Link>
-        <nav className="flex gap-1 text-sm">
+
+        <nav
+          className="no-scrollbar order-last -mx-3 flex w-[calc(100%+1.5rem)] gap-1 overflow-x-auto border-t border-line px-3 text-sm sm:order-none sm:mx-0 sm:w-auto sm:border-t-0 sm:px-0"
+          aria-label="Main"
+        >
           {LINKS.map((l) => {
             const active = l.href === "/" ? pathname === "/" : pathname.startsWith(l.href);
             return (
               <Link
                 key={l.href}
                 href={l.href}
-                className={`rounded-md px-3 py-1.5 ${
+                aria-current={active ? "page" : undefined}
+                className={`-mb-px shrink-0 whitespace-nowrap border-b-2 px-3 py-3 transition-colors sm:py-4 ${
                   active
-                    ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900"
-                    : "text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                    ? "border-accent font-medium text-ink"
+                    : "border-transparent text-ink-3 hover:text-ink"
                 }`}
               >
                 {l.label}
@@ -42,31 +66,47 @@ export function Nav() {
             );
           })}
         </nav>
-        <form
-          className="ml-auto flex items-center gap-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (q.trim().length >= 2) router.push(`/search?q=${encodeURIComponent(q.trim())}`);
-          }}
-        >
-          <input
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="Search company or symbol"
-            aria-label="Search company or symbol"
-            className="w-44 rounded-md border border-zinc-300 bg-transparent px-3 py-1.5 text-sm outline-none focus:border-zinc-500 sm:w-64 dark:border-zinc-700"
-          />
+
+        <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-0.5 sm:flex-none">
+          <form
+            role="search"
+            className="relative min-w-0 flex-1 sm:flex-none"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (q.trim().length >= 2) {
+                router.push(`/search?q=${encodeURIComponent(q.trim())}`);
+                input.current?.blur();
+              }
+            }}
+          >
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-3" />
+            <input
+              ref={input}
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="Search a company"
+              aria-label="Search a company or symbol"
+              enterKeyHint="search"
+              className="h-9 w-full rounded-lg border border-line bg-surface pl-8 pr-3 text-sm outline-none transition-colors placeholder:text-ink-3 focus:border-accent sm:w-64 sm:pr-8"
+            />
+            <kbd className="pointer-events-none absolute right-2 top-1/2 hidden -translate-y-1/2 rounded border border-line px-1.5 text-[10px] text-ink-3 sm:block">
+              /
+            </kbd>
+          </form>
+          <ThemeToggle />
           <button
             type="button"
             onClick={async () => {
               await api("/logout", { method: "POST" }).catch(() => undefined);
               router.push("/login");
             }}
-            className="text-xs text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200"
+            aria-label="Sign out"
+            title="Sign out"
+            className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-ink-3 transition-colors hover:bg-surface-2 hover:text-ink"
           >
-            Sign out
+            <LogOut />
           </button>
-        </form>
+        </div>
       </div>
     </header>
   );

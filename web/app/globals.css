@@ -1,26 +1,167 @@
 @import "tailwindcss";
 
+/*
+  Design tokens. Every colour on the site is one of these roles; components never use raw hex
+  or Tailwind's grey scales. Values were measured, not eyeballed:
+  - text roles clear WCAG 4.5:1 on the page, the card and the tinted card
+  - the five tier steps are one navy hue, validated as an ordinal ramp on the card surface
+  - green / red are reserved for price direction, amber for warnings. Event size is never
+    green or red, because a large event is neither good nor bad.
+
+  The default is the cream theme for everyone, whatever the operating system is set to.
+  Dark is an explicit choice made with the toggle (a `data-theme="dark"` stamp on <html>).
+*/
 :root {
-  --background: #fafafa;
-  --foreground: #171717;
+  color-scheme: light;
+  --page: #f6f1e7; /* cream canvas */
+  --surface: #fffdf8; /* warm white cards */
+  --surface-2: #f3eee3; /* tinted card areas, hovers */
+  --ink: #1c1917;
+  --ink-2: #57514a;
+  --ink-3: #6e675e;
+  --line: #e8e0d0;
+  --line-strong: #cfc5b1;
+  --accent: #1f56a3; /* deep navy: marks, buttons, active tab */
+  --accent-ink: #17457f; /* navy as text: links */
+  --accent-wash: rgba(31, 86, 163, 0.1);
+  --on-accent: #ffffff;
+  --up: #0a6b2d;
+  --down: #b3261e;
+  --warn-ink: #7a4f00;
+  --warn-mark: #c98500;
+  --warn-wash: #f7e6bf;
+  --tier-1: #8fb4e6;
+  --tier-2: #5a90d6;
+  --tier-3: #2f6ec0;
+  --tier-4: #1f56a3;
+  --tier-5: #123a73;
+  --track: #e2e8f1;
+  --shadow: 0 1px 2px rgba(60, 45, 20, 0.05), 0 1px 1px rgba(60, 45, 20, 0.04);
+}
+
+/* dark: the same ramps re-stepped for a dark surface, not an automatic flip */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #100f0d;
+  --surface: #1c1a17;
+  --surface-2: #26231f;
+  --ink: #ffffff;
+  --ink-2: #cbc5b9;
+  --ink-3: #a59f93;
+  --line: #2f2b26;
+  --line-strong: #4a453d;
+  --accent: #3987e5;
+  --accent-ink: #7fb1ee;
+  --accent-wash: rgba(57, 135, 229, 0.16);
+  --on-accent: #ffffff;
+  --up: #35c235;
+  --down: #ee7a70;
+  --warn-ink: #fab219;
+  --warn-mark: #fab219;
+  --warn-wash: rgba(250, 178, 25, 0.13);
+  --tier-1: #184f95;
+  --tier-2: #256abf;
+  --tier-3: #3987e5;
+  --tier-4: #6da7ec;
+  --tier-5: #9ec5f4;
+  --track: #1e2a3a;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-page: var(--page);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-wash: var(--accent-wash);
+  --color-on-accent: var(--on-accent);
+  --color-up: var(--up);
+  --color-down: var(--down);
+  --color-warn-ink: var(--warn-ink);
+  --color-warn-mark: var(--warn-mark);
+  --color-warn-wash: var(--warn-wash);
+  --color-tier-1: var(--tier-1);
+  --color-tier-2: var(--tier-2);
+  --color-tier-3: var(--tier-3);
+  --color-tier-4: var(--tier-4);
+  --color-tier-5: var(--tier-5);
+  --color-track: var(--track);
+  --font-sans: var(--font-geist-sans), system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --shadow-card: var(--shadow);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #09090b;
-    --foreground: #ededed;
-  }
+html {
+  background: var(--page);
+  -webkit-text-size-adjust: 100%;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: var(--font-geist-sans), system-ui, Arial, Helvetica, sans-serif;
+  background: var(--page);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  overflow-x: hidden; /* a long symbol or URL must never make a phone scroll sideways */
+}
+
+::selection {
+  background: var(--accent-wash);
+}
+
+/* one visible focus style everywhere, keyboard only */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+input,
+select,
+button {
+  font: inherit;
+  color: inherit;
+}
+
+/* iOS zooms the page when a focused field is under 16px; keep fields at 16px on phones */
+@media (max-width: 639px) {
+  input,
+  select {
+    font-size: 16px !important;
+  }
+}
+
+/* horizontal tab strip scrolls on narrow phones without showing a scrollbar */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+@keyframes shimmer {
+  from {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.skeleton {
+  background: var(--surface-2);
+  border-radius: 6px;
+  animation: shimmer 0.9s ease-in-out infinite alternate;
 }

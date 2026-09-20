@@ -1,0 +1,130 @@
+// A small inline icon set (24px grid, 1.75 stroke). No icon dependency, and every icon inherits
+// the text colour of its parent, so colour stays a token decision made by the caller.
+
+type P = { className?: string; title?: string };
+
+function Svg({ className = "h-4 w-4", title, children }: P & { children: React.ReactNode }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={`shrink-0 ${className}`}
+      role={title ? "img" : undefined}
+      aria-label={title}
+      aria-hidden={title ? undefined : true}
+    >
+      {children}
+    </svg>
+  );
+}
+
+export const ArrowUpRight = (p: P) => (
+  <Svg {...p}>
+    <path d="M7 17 17 7M8 7h9v9" />
+  </Svg>
+);
+export const ArrowDownRight = (p: P) => (
+  <Svg {...p}>
+    <path d="m7 7 10 10M17 8v9H8" />
+  </Svg>
+);
+export const Minus = (p: P) => (
+  <Svg {...p}>
+    <path d="M6 12h12" />
+  </Svg>
+);
+export const AlertTriangle = (p: P) => (
+  <Svg {...p}>
+    <path d="M10.3 3.9 2.4 17.5A2 2 0 0 0 4.1 20.5h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" />
+    <path d="M12 9v4M12 17h.01" />
+  </Svg>
+);
+export const FileText = (p: P) => (
+  <Svg {...p}>
+    <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z" />
+    <path d="M14 3v5h5M9 13h6M9 17h4" />
+  </Svg>
+);
+export const Search = (p: P) => (
+  <Svg {...p}>
+    <circle cx="11" cy="11" r="7" />
+    <path d="m20 20-3.5-3.5" />
+  </Svg>
+);
+export const Sun = (p: P) => (
+  <Svg {...p}>
+    <circle cx="12" cy="12" r="4" />
+    <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+  </Svg>
+);
+export const Moon = (p: P) => (
+  <Svg {...p}>
+    <path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11Z" />
+  </Svg>
+);
+export const ChevronLeft = (p: P) => (
+  <Svg {...p}>
+    <path d="m15 6-6 6 6 6" />
+  </Svg>
+);
+export const ChevronRight = (p: P) => (
+  <Svg {...p}>
+    <path d="m9 6 6 6-6 6" />
+  </Svg>
+);
+export const ChevronDown = (p: P) => (
+  <Svg {...p}>
+    <path d="m6 9 6 6 6-6" />
+  </Svg>
+);
+export const Clock = (p: P) => (
+  <Svg {...p}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 7v5l3 2" />
+  </Svg>
+);
+export const Calendar = (p: P) => (
+  <Svg {...p}>
+    <rect x="3.5" y="5" width="17" height="15.5" rx="2" />
+    <path d="M8 3v4M16 3v4M3.5 10h17" />
+  </Svg>
+);
+export const Users = (p: P) => (
+  <Svg {...p}>
+    <circle cx="9" cy="8" r="3.5" />
+    <path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.4a6.5 6.5 0 0 1 3.5 5.6" />
+  </Svg>
+);
+export const Newspaper = (p: P) => (
+  <Svg {...p}>
+    <path d="M4 5h13v14a1.5 1.5 0 0 0 3 0V9h-3" />
+    <path d="M4 5v13.5A1.5 1.5 0 0 0 5.5 20H18.5M8 9h5M8 13h5M8 16.5h3" />
+  </Svg>
+);
+export const Info = (p: P) => (
+  <Svg {...p}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 11v5M12 8h.01" />
+  </Svg>
+);
+export const LogOut = (p: P) => (
+  <Svg {...p}>
+    <path d="M9 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h3M15 8l4 4-4 4M19 12H9" />
+  </Svg>
+);
+
+/** The product mark: three rising bars, the last one in the accent. */
+export function Logo({ className = "h-6 w-6" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} aria-hidden>
+      <rect x="1" y="1" width="22" height="22" rx="6" fill="var(--ink)" />
+      <rect x="6" y="12.5" width="3" height="5.5" rx="1" fill="var(--page)" opacity="0.55" />
+      <rect x="10.5" y="9.5" width="3" height="8.5" rx="1" fill="var(--page)" opacity="0.8" />
+      <rect x="15" y="6" width="3" height="12" rx="1" fill="var(--accent)" />
+    </svg>
+  );
+}

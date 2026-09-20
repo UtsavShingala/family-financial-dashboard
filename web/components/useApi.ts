@@ -5,9 +5,13 @@ import { useEffect, useState } from "react";
 import { api, ApiError } from "@/lib/api";
 
 export interface ApiState<T> {
+  /** The latest data we have. While `stale` is true it belongs to the previous request. */
   data: T | null;
   error: string | null;
+  /** Nothing to show yet: first load. */
   loading: boolean;
+  /** A newer request is in flight; `data` is being held from the last one (dim it, don't hide it). */
+  stale: boolean;
 }
 
 interface Settled<T> {
@@ -19,9 +23,9 @@ interface Settled<T> {
 /**
  * Fetch `path` whenever it changes; `null` means "do not fetch yet".
  *
- * State is only ever set from the async callbacks. "Loading" is derived: we are loading whenever
- * the settled result belongs to a different path than the one asked for, which also means a
- * previous page's data is never shown under a new filter. A 401 sends the visitor to /login.
+ * State is only ever set from the async callbacks. On a refetch (a filter change) the previous
+ * result stays on screen, flagged `stale`, so the page never flashes empty. A 401 redirects to
+ * /login.
  */
 export function useApi<T>(path: string | null): ApiState<T> {
   const router = useRouter();
@@ -48,10 +52,11 @@ export function useApi<T>(path: string | null): ApiState<T> {
     };
   }, [path, pathname, router]);
 
-  const current = settled && settled.path === path ? settled : null;
+  const fresh = !!settled && settled.path === path;
   return {
-    data: current?.data ?? null,
-    error: current?.error ?? null,
-    loading: !!path && !current,
+    data: path ? (settled?.data ?? null) : null,
+    error: fresh ? settled.error : null,
+    loading: !!path && !settled,
+    stale: !!path && !!settled && !fresh,
   };
 }

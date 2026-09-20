@@ -1,12 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { EventCard } from "@/components/EventCard";
 import { EventFilters } from "@/components/EventFilters";
-import { Empty, ErrorNote, Honesty, Loading } from "@/components/States";
+import { EventList } from "@/components/EventList";
+import { ChevronLeft, ChevronRight } from "@/components/Icons";
+import { controlClass, PageHeader } from "@/components/ui";
 import { useApi } from "@/components/useApi";
 import { qs } from "@/lib/api";
-import { isoDay, shortDate } from "@/lib/format";
+import { isoDay, longDate } from "@/lib/format";
 import type { EventsResponse } from "@/lib/types";
 
 function shift(day: string, by: number): string {
@@ -15,70 +16,63 @@ function shift(day: string, by: number): string {
   return isoDay(d);
 }
 
+const stepBtn =
+  "grid h-9 w-9 place-items-center rounded-lg border border-line bg-surface text-ink-2 transition-colors hover:border-line-strong hover:text-ink disabled:opacity-40";
+
 export default function TodayPage() {
   const today = isoDay(new Date());
   const [day, setDay] = useState(today);
   const [type, setType] = useState("");
   const [mainboard, setMainboard] = useState(true);
-  const { data, error, loading } = useApi<EventsResponse>(
-    `/today${qs({ day, type, mainboard })}`,
-  );
+  const state = useApi<EventsResponse>(`/today${qs({ day, type, mainboard })}`);
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold">
-            {day === today ? "Today" : shortDate(day)}: filings that matter
-          </h1>
-          <p className="text-sm text-zinc-500">
-            Ranked by how big the event is for that company, not by the rupee amount.
-          </p>
-        </div>
-        <div className="flex items-center gap-1 text-sm">
-          <button
-            onClick={() => setDay(shift(day, -1))}
-            className="rounded-md border border-zinc-300 px-2 py-1.5 hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
-            aria-label="Previous day"
-          >
-            ←
+    <div className="space-y-6">
+      <PageHeader
+        title={day === today ? "Today" : longDate(day)}
+        subtitle={
+          day === today
+            ? `${longDate(day)} · what companies told the exchange, ranked by how much it matters to them`
+            : "What companies told the exchange that day, ranked by how much it matters to them"
+        }
+      >
+        <div className="flex items-center gap-1.5">
+          <button onClick={() => setDay(shift(day, -1))} className={stepBtn} aria-label="Previous day">
+            <ChevronLeft />
           </button>
           <input
             type="date"
             value={day}
             max={today}
             onChange={(e) => e.target.value && setDay(e.target.value)}
-            className="rounded-md border border-zinc-300 bg-white px-2 py-1.5 dark:border-zinc-700 dark:bg-zinc-900"
+            aria-label="Pick a day"
+            className={controlClass}
           />
           <button
             onClick={() => setDay(shift(day, 1))}
             disabled={day >= today}
-            className="rounded-md border border-zinc-300 px-2 py-1.5 hover:bg-zinc-100 disabled:opacity-40 dark:border-zinc-700 dark:hover:bg-zinc-800"
+            className={stepBtn}
             aria-label="Next day"
           >
-            →
+            <ChevronRight />
           </button>
+          {day !== today && (
+            <button
+              onClick={() => setDay(today)}
+              className="ml-1 h-9 rounded-lg px-3 text-sm font-medium text-accent-ink hover:bg-accent-wash"
+            >
+              Today
+            </button>
+          )}
         </div>
-      </div>
+      </PageHeader>
 
       <EventFilters type={type} onType={setType} mainboard={mainboard} onMainboard={setMainboard} />
 
-      {loading && <Loading what="Loading filings" />}
-      {error && <ErrorNote message={error} />}
-      {data && data.events.length === 0 && (
-        <Empty>No filings of this kind on {shortDate(day)}. Try another day or turn the filter off.</Empty>
-      )}
-      {data && data.events.length > 0 && (
-        <>
-          <p className="text-xs text-zinc-500">{data.count} filings</p>
-          <div className="space-y-3">
-            {data.events.map((e) => (
-              <EventCard key={e.id} e={e} />
-            ))}
-          </div>
-        </>
-      )}
-      <Honesty />
+      <EventList
+        state={state}
+        emptyText="No filings of this kind on this day. Try another day, another event type, or include all stocks."
+      />
     </div>
   );
 }

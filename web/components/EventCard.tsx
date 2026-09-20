@@ -1,16 +1,27 @@
 import Link from "next/link";
-import { LiquidityBadge, TierBadge } from "@/components/Badges";
+import { LiquidityBadge } from "@/components/Badges";
+import { FileText } from "@/components/Icons";
 import { MovedText } from "@/components/MovedText";
-import { crore, eventLabel, ratio, shortDate, timeOf } from "@/lib/format";
+import { RatioMeter } from "@/components/RatioMeter";
+import { Card, Chip } from "@/components/ui";
+import { crore, eventLabel, sessionLabel, shortDate, tidyQuote, timeOf } from "@/lib/format";
 import type { FilingEvent } from "@/lib/types";
 
 function valueText(e: FilingEvent): string | null {
   const o = e.order;
   if (!o || o.amount === null) return null;
   if (o.value_cr !== null) return crore(o.value_cr);
-  return `${o.currency ?? ""} ${o.amount.toLocaleString("en-IN")} ${o.unit === "plain" ? "" : (o.unit ?? "")}`.trim();
+  const unit = o.unit && o.unit !== "plain" ? ` ${o.unit}` : "";
+  return `${o.currency ?? ""} ${o.amount.toLocaleString("en-IN")}${unit}`.trim();
 }
 
+/**
+ * One filing. Reading order: who and what kind of event; how big it is for the company (the
+ * meter); what happened in words; whether the price already moved; the source.
+ *
+ * On a phone these stack in exactly that order. From `md` up the meter moves into a right-hand
+ * column beside the header and the text, using named grid areas rather than source order.
+ */
 export function EventCard({
   e,
   showCompany = true,
@@ -20,87 +31,83 @@ export function EventCard({
   showCompany?: boolean;
   showDate?: boolean;
 }) {
-  const sized = e.score.order_to_mcap !== null;
   const value = valueText(e);
-  const dim = e.score.tier === "NOT_MATERIAL" ? "opacity-50" : "";
+  const sized = e.score.order_to_mcap !== null;
+  const muted = e.score.tier === "NOT_MATERIAL";
+  const text = e.summary ?? e.headline;
+
   return (
-    <article
-      className={`rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900 ${dim}`}
-    >
-      <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
-        <div className="min-w-0 flex-1">
+    <Card as="article" className={`overflow-hidden ${muted ? "opacity-60" : ""}`}>
+      <div className="grid gap-x-6 gap-y-3.5 p-4 [grid-template-areas:'head'_'meter'_'body'] sm:p-5 md:grid-cols-[minmax(0,1fr)_210px] md:[grid-template-areas:'head_meter'_'body_meter']">
+        <div className="min-w-0 [grid-area:head]">
           {showCompany && (
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
               {e.symbol ? (
                 <Link
                   href={`/stock/${encodeURIComponent(e.symbol)}`}
-                  className="font-semibold hover:underline"
+                  className="text-base font-semibold tracking-tight hover:text-accent-ink"
                 >
                   {e.symbol}
                 </Link>
               ) : (
-                <span className="font-semibold">?</span>
+                <span className="text-base font-semibold">Unknown</span>
               )}
-              <span className="truncate text-sm text-zinc-500">{e.name}</span>
+              <span className="min-w-0 truncate text-sm text-ink-2">{e.name}</span>
               <LiquidityBadge isSme={e.is_sme} isIlliquid={e.is_illiquid} group={e.group} />
             </div>
           )}
-          <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-zinc-500">
-            <span className="rounded border border-zinc-300 px-1.5 py-0.5 dark:border-zinc-700">
-              {eventLabel(e.event_type)}
-            </span>
+          <div className={`flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-3 ${showCompany ? "mt-1.5" : ""}`}>
+            <Chip>{eventLabel(e.event_type)}</Chip>
             <span>
-              {showDate && `${shortDate(e.filed_on)} · `}
-              {timeOf(e.filed_at)} · {e.in_market_hours ? "during market hours" : "after hours"}
+              {showDate && `${shortDate(e.filed_on)}, `}
+              {timeOf(e.filed_at)} · {sessionLabel(e.filed_at, e.in_market_hours)}
             </span>
-            {e.mcap_cr !== null && <span>Company size {crore(e.mcap_cr)}</span>}
+            {e.mcap_cr !== null && (
+              <span>
+                · company worth <span className="font-medium text-ink-2">{crore(e.mcap_cr)}</span>
+              </span>
+            )}
           </div>
         </div>
 
-        <div className="text-right">
-          {sized ? (
-            <>
-              <div className="text-2xl font-semibold leading-none tabular-nums">
-                {ratio(e.score.order_to_mcap)}
-              </div>
-              <div className="mt-0.5 text-[11px] text-zinc-500">of company value</div>
-            </>
-          ) : (
-            <div className="text-sm text-zinc-400">not sized</div>
-          )}
-          <div className="mt-1">
-            <TierBadge tier={e.score.tier} />
-          </div>
+        <div className="rounded-lg bg-surface-2/70 p-3 [grid-area:meter] md:self-start md:rounded-none md:border-l md:border-line md:bg-transparent md:p-0 md:pl-6">
+          <RatioMeter value={e.score.order_to_mcap} tier={e.score.tier} />
         </div>
+
+        <p className="min-w-0 break-words text-[15px] leading-relaxed [grid-area:body]">
+          {value && <span className="font-semibold">{value}. </span>}
+          <span className={e.summary ? "" : "text-ink-2"}>
+            {text.length > 300 ? `${text.slice(0, 300).replace(/\s+\S*$/, "")} …` : text}
+          </span>
+        </p>
       </div>
 
-      <p className="mt-3 text-sm leading-relaxed">
-        {value && <span className="font-medium">{value}. </span>}
-        {e.summary ?? e.headline.slice(0, 260)}
-        {e.llm_pending && (
-          <span className="ml-1 text-xs text-zinc-400">(plain-language summary pending)</span>
-        )}
-      </p>
-
-      {e.order?.evidence && (
-        <blockquote className="mt-2 border-l-2 border-zinc-300 pl-3 text-xs text-zinc-500 dark:border-zinc-700">
-          “{e.order.evidence.slice(0, 240)}”
-        </blockquote>
-      )}
-
-      <div className="mt-3 flex flex-wrap items-end justify-between gap-3">
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2.5 border-t border-line bg-surface-2/60 px-4 py-3 sm:px-5">
         <MovedText e={e} />
         {e.pdf_url && (
           <a
             href={e.pdf_url}
             target="_blank"
             rel="noreferrer"
-            className="text-xs text-sky-700 hover:underline dark:text-sky-400"
+            className="inline-flex items-center gap-1.5 py-1 text-xs font-medium text-accent-ink hover:underline"
           >
-            Original filing (PDF)
+            <FileText className="h-3.5 w-3.5" />
+            Read the filing
           </a>
         )}
       </div>
-    </article>
+
+      {sized && e.order?.evidence && (
+        <details className="group border-t border-line px-4 py-2.5 text-xs sm:px-5">
+          <summary className="cursor-pointer list-none text-ink-3 hover:text-ink-2">
+            <span className="group-open:hidden">Show the sentence this number came from</span>
+            <span className="hidden group-open:inline">The sentence this number came from</span>
+          </summary>
+          <blockquote className="mt-2 break-words border-l-2 border-line-strong pl-3 leading-relaxed text-ink-2">
+            {tidyQuote(e.order.evidence)}
+          </blockquote>
+        </details>
+      )}
+    </Card>
   );
 }

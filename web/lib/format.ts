@@ -2,6 +2,7 @@
 
 const inr = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 });
 const inr1 = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 1 });
+const inr2 = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 });
 
 export function crore(v: number | null | undefined): string {
   if (v === null || v === undefined) return "—";
@@ -10,24 +11,38 @@ export function crore(v: number | null | undefined): string {
 
 export function pct(v: number | null | undefined, digits = 1): string {
   if (v === null || v === undefined) return "—";
-  return `${v > 0 ? "+" : ""}${v.toFixed(digits)}%`;
+  return `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toFixed(digits)}%`;
 }
 
 export function ratio(v: number | null | undefined): string {
   if (v === null || v === undefined) return "—";
-  return `${Math.round(v * 100)}%`;
+  const p = v * 100;
+  return `${p < 10 ? inr1.format(p) : inr.format(p)}%`;
 }
 
 export function price(v: number | null | undefined): string {
   if (v === null || v === undefined) return "—";
-  return `₹${new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 }).format(v)}`;
+  return `₹${inr2.format(v)}`;
+}
+
+function asDate(iso: string): Date {
+  return new Date(iso.length === 10 ? `${iso}T00:00:00` : iso);
 }
 
 export function shortDate(iso: string): string {
-  return new Date(iso.length === 10 ? `${iso}T00:00:00` : iso).toLocaleDateString("en-IN", {
+  return asDate(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+}
+
+export function longDate(iso: string): string {
+  return asDate(iso).toLocaleDateString("en-IN", {
+    weekday: "long",
     day: "numeric",
-    month: "short",
+    month: "long",
   });
+}
+
+export function weekday(iso: string): string {
+  return asDate(iso).toLocaleDateString("en-IN", { weekday: "short" });
 }
 
 export function timeOf(iso: string): string {
@@ -37,6 +52,37 @@ export function timeOf(iso: string): string {
 export function isoDay(d: Date): string {
   const p = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+/** When the filing landed relative to trading: decides whether speed could have mattered. */
+export function sessionLabel(filedAt: string, inMarketHours: boolean): string {
+  if (inMarketHours) return "during market hours";
+  const day = new Date(`${filedAt.slice(0, 10)}T00:00:00`).getDay();
+  if (day === 0 || day === 6) return "on the weekend";
+  return timeOf(filedAt) < "09:15" ? "before the market opened" : "after the market closed";
+}
+
+export function inDays(n: number): string {
+  if (n === 0) return "today";
+  if (n === 1) return "tomorrow";
+  return `in ${n} days`;
+}
+
+/**
+ * Evidence is a character window cut from the filing, so it can begin and end mid-word.
+ * Drop the partial words and mark the cuts with ellipses.
+ */
+export function tidyQuote(text: string, max = 260): string {
+  let t = text.replace(/\s+/g, " ").trim();
+  const startsClean = /^[A-Z0-9₹"“(]/.test(t);
+  if (!startsClean) t = t.replace(/^\S*\s+/, "");
+  let cut = false;
+  if (t.length > max) {
+    t = t.slice(0, max).replace(/\s+\S*$/, "");
+    cut = true;
+  }
+  const endsClean = /[.!?)"”]$/.test(t);
+  return `${startsClean ? "" : "… "}${t}${cut || !endsClean ? " …" : ""}`;
 }
 
 export const EVENT_LABELS: Record<string, string> = {
