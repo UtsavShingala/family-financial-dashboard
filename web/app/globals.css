@@ -126,73 +126,75 @@ body {
     meta      time, size, captions    13px  450   ink-3
     figure    numbers that lead       xl 44 / lg 30 / md 22, 750, tight tracking
 */
-.t-display {
-  font-size: clamp(1.75rem, 1.35rem + 1.2vw, 2.125rem);
-  font-weight: 750;
-  letter-spacing: -0.028em;
-  line-height: 1.1;
-  color: var(--ink);
-}
-.t-lede {
-  font-size: 1rem;
-  line-height: 1.55;
-  color: var(--ink-2);
-}
-.t-overline {
-  font-size: 0.71875rem;
-  font-weight: 650;
-  letter-spacing: 0.085em;
-  text-transform: uppercase;
-  color: var(--ink-3);
-}
-.t-symbol {
-  font-size: 1.1875rem;
-  font-weight: 750;
-  letter-spacing: -0.015em;
-  line-height: 1.2;
-  color: var(--ink);
-}
-.t-name {
-  font-size: 0.9375rem;
-  font-weight: 450;
-  color: var(--ink-2);
-}
-.t-body {
-  font-size: 1rem;
-  font-weight: 450;
-  line-height: 1.65;
-  color: var(--ink);
-}
-.t-body strong,
-.t-strong {
-  font-weight: 700;
-  color: var(--ink);
-}
-.t-meta {
-  font-size: 0.8125rem;
-  font-weight: 450;
-  line-height: 1.5;
-  color: var(--ink-3);
-}
-.t-figure-xl,
-.t-figure-lg,
-.t-figure-md {
-  font-weight: 750;
-  line-height: 1;
-  color: var(--ink);
-  font-feature-settings: "tnum" 0; /* proportional figures: big numbers look loose in tabular */
-}
-.t-figure-xl {
-  font-size: clamp(2.25rem, 1.8rem + 1.4vw, 2.75rem);
-  letter-spacing: -0.035em;
-}
-.t-figure-lg {
-  font-size: 1.875rem;
-  letter-spacing: -0.03em;
-}
-.t-figure-md {
-  font-size: 1.375rem;
-  letter-spacing: -0.02em;
+@layer components {
+  .t-display {
+    font-size: clamp(1.75rem, 1.35rem + 1.2vw, 2.125rem);
+    font-weight: 750;
+    letter-spacing: -0.028em;
+    line-height: 1.1;
+    color: var(--ink);
+  }
+  .t-lede {
+    font-size: 1rem;
+    line-height: 1.55;
+    color: var(--ink-2);
+  }
+  .t-overline {
+    font-size: 0.71875rem;
+    font-weight: 650;
+    letter-spacing: 0.085em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+  }
+  .t-symbol {
+    font-size: 1.1875rem;
+    font-weight: 750;
+    letter-spacing: -0.015em;
+    line-height: 1.2;
+    color: var(--ink);
+  }
+  .t-name {
+    font-size: 0.9375rem;
+    font-weight: 450;
+    color: var(--ink-2);
+  }
+  .t-body {
+    font-size: 1rem;
+    font-weight: 450;
+    line-height: 1.65;
+    color: var(--ink);
+  }
+  .t-body strong,
+  .t-strong {
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .t-meta {
+    font-size: 0.8125rem;
+    font-weight: 450;
+    line-height: 1.5;
+    color: var(--ink-3);
+  }
+  .t-figure-xl,
+  .t-figure-lg,
+  .t-figure-md {
+    font-weight: 750;
+    line-height: 1;
+    color: var(--ink);
+    font-feature-settings: "tnum" 0; /* proportional figures: big numbers look loose in tabular */
+  }
+  .t-figure-xl {
+    font-size: clamp(2.25rem, 1.8rem + 1.4vw, 2.75rem);
+    letter-spacing: -0.035em;
+  }
+  .t-figure-lg {
+    font-size: 1.875rem;
+    letter-spacing: -0.03em;
+  }
+  .t-figure-md {
+    font-size: 1.375rem;
+    letter-spacing: -0.02em;
+  }
 }
 
 /* page frame: wide enough to use a desktop monitor, never so wide that a sentence sprawls */
@@ -224,11 +226,15 @@ body {
   border-radius: 6px;
 }
 
-input,
-select,
-button {
-  font: inherit;
-  color: inherit;
+/* In the base layer on purpose: unlayered, this rule beat every size, weight and colour
+   utility on every button and field. */
+@layer base {
+  input,
+  select,
+  button {
+    font: inherit;
+    color: inherit;
+  }
 }
 
 /* iOS zooms the page when a focused field is under 16px; keep fields at 16px on phones */

@@ -32,7 +32,7 @@ function Gain({ amount, percent, big = false }: { amount: number | null; percent
         <Icon className={big ? "h-5 w-5" : "h-4 w-4"} />
         {signedRupees(amount)}
       </div>
-      <div className="text-sm font-semibold tabular-nums">{pct(percent, 2)}</div>
+      <div className="text-[13px] font-medium tabular-nums">{pct(percent, 2)}</div>
     </div>
   );
 }
@@ -61,17 +61,17 @@ function PositionRow({
 
   return (
     <li>
-      <div className={`grid grid-cols-2 items-center gap-x-6 gap-y-3 px-5 py-4 sm:px-6 ${COLS}`}>
+      <div className={`grid grid-cols-2 items-center gap-x-6 gap-y-3 px-5 py-3.5 sm:px-6 ${COLS}`}>
         <div className="col-span-2 min-w-0 md:col-span-1">
           <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-            <Link href={`/stock/${encodeURIComponent(p.symbol ?? p.isin)}`} className="t-symbol hover:text-accent-ink">
+            <Link href={`/stock/${encodeURIComponent(p.symbol ?? p.isin)}`} className="t-symbol text-[1.0625rem] hover:text-accent-ink">
               {p.symbol ?? p.isin}
             </Link>
             <span className="self-center">
               <LiquidityBadge isSme={p.is_sme} isIlliquid={p.is_illiquid} group={p.group} />
             </span>
           </div>
-          <div className="t-name truncate">{p.name}</div>
+          <div className="t-name truncate text-sm">{p.name}</div>
           {cautions > 0 && (
             <button
               type="button"
@@ -86,21 +86,21 @@ function PositionRow({
 
         <div className="min-w-0">
           <div className="t-overline md:hidden">Holding</div>
-          <div className="font-bold tabular-nums">{p.qty.toLocaleString("en-IN")} shares</div>
+          <div className="text-[15px] font-semibold tabular-nums">{p.qty.toLocaleString("en-IN")} shares</div>
           <div className="t-meta tabular-nums">avg {price(p.avg_price)}</div>
         </div>
 
         <div className="min-w-0">
           <div className="t-overline md:hidden">Price now</div>
-          <div className="font-bold tabular-nums">{price(p.close)}</div>
-          <div className={`text-sm font-semibold tabular-nums ${toneText(p.day_change_pct)}`}>
+          <div className="text-[15px] font-semibold tabular-nums">{price(p.close)}</div>
+          <div className={`text-[13px] font-medium tabular-nums ${toneText(p.day_change_pct)}`}>
             {p.close === null ? <span className="t-meta font-normal">not on NSE</span> : `${pct(p.day_change_pct, 2)} today`}
           </div>
         </div>
 
         <div className="min-w-0">
           <div className="t-overline md:hidden">Value</div>
-          <div className="text-[1.0625rem] font-bold tabular-nums">{rupees(p.value ?? p.invested)}</div>
+          <div className="text-base font-bold tabular-nums">{rupees(p.value ?? p.invested)}</div>
           {p.weight_pct !== null ? (
             <div className="mt-1.5 flex items-center gap-2" title={`${p.weight_pct.toFixed(1)}% of the portfolio`}>
               <div className="h-1.5 w-full max-w-24 rounded-full bg-track">
@@ -123,7 +123,7 @@ function PositionRow({
             type="button"
             aria-expanded={open}
             onClick={() => setOpen(!open)}
-            className="rounded-lg border border-line bg-surface px-3 py-1.5 text-sm font-semibold text-accent-ink transition-colors hover:border-accent"
+            className="rounded-lg border border-line bg-surface px-3 py-1.5 text-[13px] font-semibold text-accent-ink transition-colors hover:border-accent"
           >
             {open ? "Hide" : "Details"}
           </button>
