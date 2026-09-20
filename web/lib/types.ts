@@ -1,0 +1,181 @@
+// Shapes returned by the FastAPI read endpoints (src/financial_dashboard/read/*.py).
+
+export type Tier =
+  | "EXTREME"
+  | "VERY_HIGH"
+  | "HIGH"
+  | "MEDIUM"
+  | "LOW"
+  | "UNKNOWN"
+  | "NOT_MATERIAL";
+
+export interface Moved {
+  reaction_day: string;
+  last_day: string;
+  sessions: number;
+  stock_pct: number;
+  market_pct: number | null;
+  vs_market_pct: number | null;
+}
+
+export interface Precedent {
+  n: number;
+  median_ret_5d: number | null;
+  median_vs_market_5d: number | null;
+  gave_back: number;
+}
+
+export interface FilingEvent {
+  id: number;
+  event_type: string;
+  category: string | null;
+  subcategory: string | null;
+  symbol: string | null;
+  name: string;
+  group: string | null;
+  is_sme: boolean | null;
+  is_illiquid: boolean | null;
+  mcap_cr: number | null;
+  filed_at: string;
+  filed_on: string;
+  in_market_hours: boolean;
+  headline: string;
+  pdf_url: string | null;
+  revision_of: number | null;
+  summary: string | null;
+  counterparty: string | null;
+  rating_action: string | null;
+  method: string | null;
+  model: string | null;
+  evidence_verified: boolean | null;
+  llm_pending: boolean;
+  order: {
+    value_cr: number | null;
+    amount: number | null;
+    unit: string | null;
+    currency: string | null;
+    evidence: string | null;
+    source: string | null;
+  } | null;
+  score: { order_to_mcap: number | null; tier: Tier; alertable: boolean; materiality: number };
+  moved: Moved | null;
+  moved_reason: "no_price_data" | "awaiting_session" | null;
+  precedent: Precedent | null;
+}
+
+export interface EventsResponse {
+  day?: string;
+  from?: string;
+  to?: string;
+  count: number;
+  events: FilingEvent[];
+}
+
+export interface Bar {
+  date: string;
+  open: number | null;
+  high: number | null;
+  low: number | null;
+  close: number | null;
+  vwap: number | null;
+  volume: number | null;
+  deliv_pct: number | null;
+}
+
+export interface StockPage {
+  instrument: {
+    isin: string;
+    symbol: string | null;
+    nse_symbol: string | null;
+    bse_symbol: string | null;
+    bse_scrip_cd: string | null;
+    name: string;
+    industry: string | null;
+    group: string | null;
+    status: string | null;
+    is_sme: boolean;
+    is_illiquid: boolean;
+    mcap_cr: number | null;
+    mcap_as_of: string | null;
+    cap_bucket: string | null;
+    plain_line: string;
+  };
+  price: {
+    date: string;
+    close: number | null;
+    chg_1d_pct: number | null;
+    chg_1w_pct: number | null;
+    chg_1m_pct: number | null;
+    range_high: number | null;
+    range_low: number | null;
+    range_sessions: number;
+    deliv_pct: number | null;
+    deliv_pct_avg20: number | null;
+    close_vs_vwap_pct: number | null;
+  } | null;
+  bars: Bar[];
+  filings: FilingEvent[];
+  other_filings: {
+    filed_at: string;
+    category: string | null;
+    subcategory: string | null;
+    headline: string;
+    pdf_url: string | null;
+  }[];
+  board_meetings: {
+    meeting_date: string;
+    purpose: string | null;
+    description: string | null;
+    days_away: number;
+  }[];
+  corporate_actions: {
+    ex_date: string;
+    record_date: string | null;
+    subject: string;
+    upcoming: boolean;
+  }[];
+  deals: {
+    date: string;
+    deal_type: string;
+    client_name: string;
+    buy_sell: string;
+    qty: number;
+    price: number;
+    value_cr: number;
+  }[];
+  news: { title: string; url: string; source: string; published_at: string }[];
+}
+
+export interface ResultsResponse {
+  from: string;
+  to: string;
+  meetings: {
+    meeting_date: string;
+    days_away: number;
+    symbol: string;
+    name: string;
+    mcap_cr: number | null;
+    is_sme: boolean | null;
+    purpose: string | null;
+    description: string | null;
+    is_results: boolean;
+  }[];
+  corporate_actions: {
+    ex_date: string;
+    days_away: number;
+    symbol: string;
+    name: string;
+    mcap_cr: number | null;
+    subject: string;
+  }[];
+}
+
+export interface SearchResult {
+  symbol: string | null;
+  name: string;
+  isin: string;
+  group: string | null;
+  is_sme: boolean;
+  mcap_cr: number | null;
+  has_prices: boolean;
+}

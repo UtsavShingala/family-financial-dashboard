@@ -1,0 +1,64 @@
+"""Read-only data routes. Every handler is one call into financial_dashboard.read."""
+
+from datetime import date, timedelta
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+
+from financial_dashboard.api.auth import require_user
+from financial_dashboard.classify.stage1 import event_types
+from financial_dashboard.core.time import today_ist
+from financial_dashboard.read import calendar, events, search, stock
+
+router = APIRouter(prefix="/api", tags=["data"], dependencies=[Depends(require_user)])
+
+
+@router.get("/today")
+def today(
+    day: date | None = None,
+    type: str | None = None,
+    revisions: bool = False,
+    mainboard: bool = False,
+) -> dict:
+    d = day or today_ist()
+    rows = events.events(
+        d, d, event_type=type, include_revisions=revisions, mainboard_only=mainboard
+    )
+    return {"day": d.isoformat(), "count": len(rows), "events": rows}
+
+
+@router.get("/week")
+def week(
+    days: int = Query(7, ge=1, le=31),
+    type: str | None = None,
+    mainboard: bool = True,
+    limit: int = Query(40, ge=1, le=200),
+    end: date | None = None,
+) -> dict:
+    """The 'worth a look' list: most material filings of the last N days, mainboard by default."""
+    e = end or today_ist()
+    s = e - timedelta(days=days - 1)
+    rows = events.events(s, e, event_type=type, mainboard_only=mainboard, limit=limit)
+    return {"from": s.isoformat(), "to": e.isoformat(), "count": len(rows), "events": rows}
+
+
+@router.get("/stock/{symbol}")
+def stock_page(symbol: str) -> dict:
+    data = stock.stock_page(symbol)
+    if data is None:
+        raise HTTPException(status_code=404, detail=f"no instrument matches {symbol!r}")
+    return data
+
+
+@router.get("/results")
+def results(days: int = Query(14, ge=1, le=60), results_only: bool = False) -> dict:
+    return calendar.upcoming(days=days, results_only=results_only)
+
+
+@router.get("/search")
+def search_instruments(q: str = Query("", max_length=60)) -> dict:
+    return {"q": q, "results": search.search(q)}
+
+
+@router.get("/event-types")
+def list_event_types() -> dict:
+    return {"event_types": event_types()}

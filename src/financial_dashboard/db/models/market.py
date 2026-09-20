@@ -1,0 +1,152 @@
+"""Instruments, prices, events, news, NAVs."""
+
+from datetime import date, datetime
+
+from sqlalchemy import JSON, Boolean, Date, DateTime, Float, Index, String, UniqueConstraint
+from sqlalchemy.orm import Mapped, mapped_column
+
+from financial_dashboard.db.models.base import Base, IngestedMixin
+
+
+class Instrument(Base, IngestedMixin):
+    """One row per ISIN. BSE code and NSE symbol both hang off it."""
+
+    __tablename__ = "instrument"
+
+    isin: Mapped[str] = mapped_column(String(12), primary_key=True)
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    bse_scrip_cd: Mapped[str | None] = mapped_column(String(10), unique=True, index=True)
+    bse_symbol: Mapped[str | None] = mapped_column(String(20), index=True)
+    bse_status: Mapped[str | None] = mapped_column(String(12))  # Active | Suspended
+    nse_symbol: Mapped[str | None] = mapped_column(String(20), unique=True, index=True)
+    bse_group: Mapped[str | None] = mapped_column(String(4))
+    is_sme: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    is_illiquid: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    industry: Mapped[str | None] = mapped_column(String(120))
+    mcap_cr: Mapped[float | None] = mapped_column(Float)
+    mcap_as_of: Mapped[date | None] = mapped_column(Date)
+
+
+class DailyBar(Base, IngestedMixin):
+    """From NSE sec_bhavdata_full. vwap = AVG_PRICE."""
+
+    __tablename__ = "daily_bar"
+
+    symbol: Mapped[str] = mapped_column(String(20), primary_key=True)
+    date: Mapped[date] = mapped_column(Date, primary_key=True)
+    series: Mapped[str] = mapped_column(String(3), nullable=False)
+    isin: Mapped[str | None] = mapped_column(String(12), index=True)
+    prev_close: Mapped[float | None] = mapped_column(Float)
+    open: Mapped[float | None] = mapped_column(Float)
+    high: Mapped[float | None] = mapped_column(Float)
+    low: Mapped[float | None] = mapped_column(Float)
+    last: Mapped[float | None] = mapped_column(Float)
+    close: Mapped[float | None] = mapped_column(Float)
+    vwap: Mapped[float | None] = mapped_column(Float)
+    volume: Mapped[float | None] = mapped_column(Float)
+    turnover_lacs: Mapped[float | None] = mapped_column(Float)
+    trades: Mapped[float | None] = mapped_column(Float)
+    deliv_qty: Mapped[float | None] = mapped_column(Float)
+    deliv_pct: Mapped[float | None] = mapped_column(Float)
+
+
+class IntradayBar(Base):
+    __tablename__ = "intraday_bar"
+
+    symbol: Mapped[str] = mapped_column(String(20), primary_key=True)
+    ts: Mapped[datetime] = mapped_column(DateTime(timezone=True), primary_key=True)
+    interval: Mapped[str] = mapped_column(String(4), primary_key=True, default="5m")
+    open: Mapped[float | None] = mapped_column(Float)
+    high: Mapped[float | None] = mapped_column(Float)
+    low: Mapped[float | None] = mapped_column(Float)
+    close: Mapped[float | None] = mapped_column(Float)
+    volume: Mapped[float | None] = mapped_column(Float)
+    fetched_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class Holiday(Base):
+    __tablename__ = "holiday"
+
+    date: Mapped[date] = mapped_column(Date, primary_key=True)
+    description: Mapped[str] = mapped_column(String(200), default="")
+
+
+class BoardMeeting(Base, IngestedMixin):
+    __tablename__ = "board_meeting"
+    __table_args__ = (UniqueConstraint("symbol", "meeting_date", "purpose", name="uq_bm"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    symbol: Mapped[str] = mapped_column(String(20), index=True, nullable=False)
+    isin: Mapped[str | None] = mapped_column(String(12), index=True)
+    company: Mapped[str | None] = mapped_column(String(200))
+    meeting_date: Mapped[date] = mapped_column(Date, index=True, nullable=False)
+    purpose: Mapped[str | None] = mapped_column(String(300))
+    description: Mapped[str | None] = mapped_column(String(2000))
+    intimated_at: Mapped[str | None] = mapped_column(String(40))
+    attachment: Mapped[str | None] = mapped_column(String(400))
+
+
+class CorporateAction(Base, IngestedMixin):
+    __tablename__ = "corporate_action"
+    __table_args__ = (UniqueConstraint("symbol", "ex_date", "subject", name="uq_ca"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    symbol: Mapped[str] = mapped_column(String(20), index=True, nullable=False)
+    isin: Mapped[str | None] = mapped_column(String(12), index=True)
+    company: Mapped[str | None] = mapped_column(String(200))
+    series: Mapped[str | None] = mapped_column(String(3))
+    subject: Mapped[str] = mapped_column(String(300), nullable=False)
+    ex_date: Mapped[date] = mapped_column(Date, index=True, nullable=False)
+    record_date: Mapped[date | None] = mapped_column(Date)
+    face_value: Mapped[str | None] = mapped_column(String(10))
+
+
+class BulkBlockDeal(Base, IngestedMixin):
+    __tablename__ = "bulk_block_deal"
+    __table_args__ = (
+        UniqueConstraint(
+            "deal_type", "date", "symbol", "client_name", "buy_sell", "qty", "price", name="uq_deal"
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    deal_type: Mapped[str] = mapped_column(String(5), nullable=False)
+    date: Mapped[date] = mapped_column(Date, index=True, nullable=False)
+    symbol: Mapped[str] = mapped_column(String(20), index=True, nullable=False)
+    client_name: Mapped[str] = mapped_column(String(200), nullable=False)
+    buy_sell: Mapped[str] = mapped_column(String(4), nullable=False)
+    qty: Mapped[float] = mapped_column(Float, nullable=False)
+    price: Mapped[float] = mapped_column(Float, nullable=False)
+    remarks: Mapped[str | None] = mapped_column(String(200))
+
+
+class NewsItem(Base, IngestedMixin):
+    __tablename__ = "news_item"
+    __table_args__ = (Index("ix_news_matched", "matched_isin", "published_at"),)
+
+    url: Mapped[str] = mapped_column(String(600), primary_key=True)
+    source: Mapped[str] = mapped_column(String(40), nullable=False)
+    title: Mapped[str] = mapped_column(String(500), nullable=False)
+    summary: Mapped[str | None] = mapped_column(String(600))
+    published_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    matched_isin: Mapped[str | None] = mapped_column(String(12))
+    matched_by: Mapped[str | None] = mapped_column(String(10))
+
+
+class MfNav(Base, IngestedMixin):
+    __tablename__ = "mf_nav"
+
+    scheme_code: Mapped[str] = mapped_column(String(10), primary_key=True)
+    date: Mapped[date] = mapped_column(Date, primary_key=True)
+    scheme_name: Mapped[str] = mapped_column(String(300), nullable=False)
+    isin_growth: Mapped[str | None] = mapped_column(String(12), index=True)
+    isin_reinvest: Mapped[str | None] = mapped_column(String(12))
+    # AMFI option names run long ("Monthly - Reinvestment & Payout of Income Distribution cum
+    # Capital Withdrawal Option" is 84 characters); SQLite never enforced the old limit of 40
+    plan: Mapped[str | None] = mapped_column(String(80))
+    option: Mapped[str | None] = mapped_column(String(160))
+    nav: Mapped[float] = mapped_column(Float, nullable=False)
+
+
+# JSON kept generic so the same models run on SQLite now and Postgres later
+RawJSON = JSON

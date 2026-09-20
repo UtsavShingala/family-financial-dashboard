@@ -1,0 +1,252 @@
+"""Everything the stock page shows for one company."""
+
+from datetime import timedelta
+from statistics import mean
+
+from sqlalchemy import func, or_, select
+
+from financial_dashboard.core.time import today_ist
+from financial_dashboard.db.models import (
+    Announcement,
+    BoardMeeting,
+    BulkBlockDeal,
+    CorporateAction,
+    DailyBar,
+    Instrument,
+    NewsItem,
+)
+from financial_dashboard.db.session import session
+from financial_dashboard.read.events import _base_query, display_symbol, event_dict
+from financial_dashboard.score.moved import MoveCalculator, to_ist
+
+# approximate AMFI-style size buckets, ₹ crore
+CAP_BUCKETS = ((100_000, "Large cap"), (33_000, "Mid cap"), (5_000, "Small cap"), (0, "Micro cap"))
+
+
+def cap_bucket(mcap_cr: float | None) -> str | None:
+    if not mcap_cr:
+        return None
+    return next(name for floor, name in CAP_BUCKETS if mcap_cr >= floor)
+
+
+def plain_line(i: Instrument) -> str:
+    parts = [
+        p for p in (cap_bucket(i.mcap_cr), f"₹{i.mcap_cr:,.0f} cr" if i.mcap_cr else None) if p
+    ]
+    if i.is_sme:
+        parts.append("SME platform: trades in fixed lots, thin volume")
+    elif i.bse_status == "Suspended":
+        parts.append("trading suspended on BSE")
+    elif i.is_illiquid:
+        parts.append(f"BSE group {i.bse_group}: restricted or thin trading")
+    elif i.bse_group:
+        parts.append(f"BSE group {i.bse_group}")
+    if not i.nse_symbol:
+        parts.append("not on NSE, so no price data here")
+    return ", ".join(parts)
+
+
+def price_stats(bars: list[dict]) -> dict | None:
+    """`bars` ascending by date, each with close / vwap / deliv_pct / high / low. Pure."""
+    if not bars:
+        return None
+    last = bars[-1]
+
+    def change(n: int) -> float | None:
+        if len(bars) <= n or not bars[-1 - n]["close"] or not last["close"]:
+            return None
+        return round((last["close"] / bars[-1 - n]["close"] - 1) * 100, 2)
+
+    prior_deliv = [b["deliv_pct"] for b in bars[-21:-1] if b.get("deliv_pct") is not None]
+    highs = [b["high"] for b in bars if b.get("high")]
+    lows = [b["low"] for b in bars if b.get("low")]
+    return {
+        "date": last["date"],
+        "close": last["close"],
+        "chg_1d_pct": change(1),
+        "chg_1w_pct": change(5),
+        "chg_1m_pct": change(21),
+        "range_high": max(highs) if highs else None,
+        "range_low": min(lows) if lows else None,
+        "range_sessions": len(bars),
+        "deliv_pct": last.get("deliv_pct"),
+        "deliv_pct_avg20": round(mean(prior_deliv), 2) if prior_deliv else None,
+        "close_vs_vwap_pct": round((last["close"] / last["vwap"] - 1) * 100, 2)
+        if last.get("vwap") and last["close"]
+        else None,
+    }
+
+
+def find_instrument(s, symbol: str) -> Instrument | None:
+    key = symbol.strip().upper()
+    return s.scalar(
+        select(Instrument)
+        .where(
+            or_(
+                func.upper(Instrument.nse_symbol) == key,
+                func.upper(Instrument.bse_symbol) == key,
+                Instrument.bse_scrip_cd == key,
+                Instrument.isin == key,
+            )
+        )
+        .order_by(Instrument.nse_symbol.is_(None))  # prefer the row that has an NSE symbol
+        .limit(1)
+    )
+
+
+def stock_page(symbol: str, filings_limit: int = 60) -> dict | None:
+    today = today_ist()
+    with session() as s:
+        i = find_instrument(s, symbol)
+        if i is None:
+            return None
+        bars: list[dict] = []
+        if i.nse_symbol:
+            rows = s.scalars(
+                select(DailyBar)
+                .where(DailyBar.symbol == i.nse_symbol)
+                .order_by(DailyBar.date.desc())
+                .limit(260)
+            ).all()
+            bars = [
+                {
+                    "date": b.date.isoformat(),
+                    "open": b.open,
+                    "high": b.high,
+                    "low": b.low,
+                    "close": b.close,
+                    "vwap": b.vwap,
+                    "volume": b.volume,
+                    "deliv_pct": b.deliv_pct,
+                }
+                for b in reversed(rows)
+            ]
+        calc = MoveCalculator(s)
+        q = (
+            _base_query()
+            .where(Announcement.isin == i.isin, Announcement.event_type.is_not(None))
+            .order_by(Announcement.filed_at.desc())
+            .limit(filings_limit)
+        )
+        filings = [event_dict(s, calc, a, e, sc, inst) for a, e, sc, inst in s.execute(q)]
+        other = s.execute(
+            select(
+                Announcement.filed_at,
+                Announcement.category_norm,
+                Announcement.subcategory_norm,
+                Announcement.headline,
+                Announcement.attachment,
+            )
+            .where(Announcement.isin == i.isin, Announcement.event_type.is_(None))
+            .order_by(Announcement.filed_at.desc())
+            .limit(30)
+        ).all()
+        match = [BoardMeeting.isin == i.isin]
+        if i.nse_symbol:
+            match.append(BoardMeeting.symbol == i.nse_symbol)
+        meetings = s.scalars(
+            select(BoardMeeting)
+            .where(or_(*match), BoardMeeting.meeting_date >= today)
+            .order_by(BoardMeeting.meeting_date)
+            .limit(10)
+        ).all()
+        ca_match = [CorporateAction.isin == i.isin]
+        if i.nse_symbol:
+            ca_match.append(CorporateAction.symbol == i.nse_symbol)
+        actions = s.scalars(
+            select(CorporateAction)
+            .where(or_(*ca_match), CorporateAction.ex_date >= today - timedelta(days=30))
+            .order_by(CorporateAction.ex_date)
+            .limit(15)
+        ).all()
+        deals = (
+            s.scalars(
+                select(BulkBlockDeal)
+                .where(BulkBlockDeal.symbol == i.nse_symbol)
+                .order_by(BulkBlockDeal.date.desc())
+                .limit(20)
+            ).all()
+            if i.nse_symbol
+            else []
+        )
+        news = s.scalars(
+            select(NewsItem)
+            .where(NewsItem.matched_isin == i.isin)
+            .order_by(NewsItem.published_at.desc())
+            .limit(15)
+        ).all()
+        return {
+            "instrument": {
+                "isin": i.isin,
+                "symbol": display_symbol(i),
+                "nse_symbol": i.nse_symbol,
+                "bse_symbol": i.bse_symbol,
+                "bse_scrip_cd": i.bse_scrip_cd,
+                "name": i.name,
+                "industry": i.industry,
+                "group": i.bse_group,
+                "status": i.bse_status,
+                "is_sme": i.is_sme,
+                "is_illiquid": i.is_illiquid,
+                "mcap_cr": i.mcap_cr,
+                "mcap_as_of": i.mcap_as_of.isoformat() if i.mcap_as_of else None,
+                "cap_bucket": cap_bucket(i.mcap_cr),
+                "plain_line": plain_line(i),
+            },
+            "price": price_stats(bars),
+            "bars": bars,
+            "filings": filings,
+            "other_filings": [
+                {
+                    "filed_at": to_ist(r.filed_at).isoformat(),
+                    "category": r.category_norm,
+                    "subcategory": r.subcategory_norm,
+                    "headline": " ".join((r.headline or "").split())[:240],
+                    "pdf_url": (
+                        "https://www.bseindia.com/xml-data/corpfiling/AttachLive/" + r.attachment
+                    )
+                    if r.attachment
+                    else None,
+                }
+                for r in other
+            ],
+            "board_meetings": [
+                {
+                    "meeting_date": m.meeting_date.isoformat(),
+                    "purpose": m.purpose,
+                    "description": m.description,
+                    "days_away": (m.meeting_date - today).days,
+                }
+                for m in meetings
+            ],
+            "corporate_actions": [
+                {
+                    "ex_date": c.ex_date.isoformat(),
+                    "record_date": c.record_date.isoformat() if c.record_date else None,
+                    "subject": c.subject,
+                    "upcoming": c.ex_date >= today,
+                }
+                for c in actions
+            ],
+            "deals": [
+                {
+                    "date": d.date.isoformat(),
+                    "deal_type": d.deal_type,
+                    "client_name": d.client_name,
+                    "buy_sell": d.buy_sell,
+                    "qty": d.qty,
+                    "price": d.price,
+                    "value_cr": round(d.qty * d.price / 1e7, 2),
+                }
+                for d in deals
+            ],
+            "news": [
+                {
+                    "title": n.title,
+                    "url": n.url,
+                    "source": n.source,
+                    "published_at": n.published_at.isoformat(),
+                }
+                for n in news
+            ],
+        }

@@ -1,0 +1,17 @@
+# Job cadences, standard 5-field cron in IST. Job names map to functions in jobs/scheduler.py.
+jobs:
+  bse_sweep_market:   { job: bse_sweep,           cron: "* 9-15 * * mon-fri" }        # every minute in market hours
+  bse_sweep_offhours: { job: bse_sweep,           cron: "*/5 0-8,16-23 * * mon-fri" } # every 5 min otherwise (70% of filings)
+  bse_sweep_weekend:  { job: bse_sweep,           cron: "*/5 * * * sat,sun" }         # weekends: filings still arrive
+  instruments:        { job: instruments,         cron: "30 8 * * mon-fri" }
+  nse_eod:            { job: eod,                 cron: "30 19 * * mon-fri" }
+  nse_eod_retry:      { job: eod,                 cron: "0 21 * * mon-fri" }
+  holidays:           { job: holidays,            cron: "0 7 1 * *" }
+  board_meetings:     { job: board_meetings,      cron: "0 20 * * *" }
+  corporate_actions:  { job: corporate_actions,   cron: "5 20 * * *" }
+  deals:              { job: deals,               cron: "10 20 * * *" }
+  amfi:               { job: amfi,                cron: "30 23 * * *" }
+  rss:                { job: rss,                 cron: "15 * * * *" }
+  reconcile_night:    { job: reconcile,           cron: "20 0 * * *" }            # closes out yesterday (late-night filings)
+  reconcile_morning:  { job: reconcile,           cron: "30 6 * * *" }            # second pass before the market day
+  outcomes:           { job: outcomes,            cron: "15 21 * * mon-fri" }       # forward returns, after prices land

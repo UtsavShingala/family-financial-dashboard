@@ -1,0 +1,80 @@
+# BSE (category, subcategory) -> event_type. Anything not listed is dropped at stage 1.
+# Strings are matched after normalisation: trimmed, inner whitespace collapsed, and the three
+# "Corp Action" spellings unified. Every string below was observed in live data (2026-09-14..20).
+#
+# extract: true  -> the PDF is downloaded and the value/summary extraction runs (regex, then LLM)
+# extract: false -> classified and shown, but no PDF and no model call (cost and storage control)
+events:
+  ORDER_WIN:
+    extract: true
+    match:
+      - ["Company Update", "Award of Order / Receipt of Order"]
+  ACQUISITION:
+    extract: true
+    match:
+      - ["Company Update", "Acquisition"]
+  FUND_RAISE:
+    extract: true
+    match:
+      - ["Company Update", "Raising of Funds"]
+      - ["Company Update", "Preferential Issue"]
+      - ["Company Update", "Qualified Institutional Placement"]
+      - ["Company Update", "Issue of Securities"]
+  OPEN_OFFER:
+    extract: true
+    match:
+      - ["Company Update", "Open Offer"]
+      - ["Company Update", "Open Offer - Updates"]
+      - ["Company Update", "Public Announcement"]
+  RESTRUCTURE:
+    extract: true
+    match:
+      - ["Company Update", "Scheme of Arrangement"]
+      - ["Company Update", "Restructuring"]
+      - ["Company Update", "Diversification / Disinvestment"]
+  AGREEMENT:
+    extract: true
+    match:
+      - ["Company Update", "Memorandum of Understanding /Agreements"]
+  CREDIT_RATING:
+    extract: true
+    match:
+      - ["Company Update", "Credit Rating"]
+  PRESS_RELEASE:
+    extract: true
+    match:
+      - ["Company Update", "Press Release / Media Release"]
+      - ["Company Update", "Press Release / Media Release (Revised)"]
+  RESULT:                       # tables are parsed on results day in phase 5
+    extract: false
+    match:
+      - ["Result", "Financial Results"]
+  BOARD_OUTCOME:
+    extract: false
+    match:
+      - ["Board Meeting", "Outcome of Board Meeting"]
+      - ["Others", "Outcome without intimation"]
+  KMP_EXIT:
+    extract: false
+    match:
+      - ["Company Update", "Resignation of Chief Financial Officer (CFO)"]
+      - ["Company Update", "Resignation of Managing Director"]
+  CLARIFICATION:
+    extract: false
+    match:
+      - ["Company Update", "Clarification"]
+  INSOLVENCY:
+    extract: false
+    match:
+      - ["Company Update", "Updates - Corporate Insolvency Resolution Process (CIRP)"]
+      - ["Company Update", "Intimation of meeting of Committee of Creditors"]
+      - ["Company Update", "Outcome of meeting of Committee of Creditors"]
+  OPERATIONS:
+    extract: false
+    match:
+      - ["Company Update", "Strikes /Lockouts / Disturbances"]
+  DIVIDEND:
+    extract: false
+    match:
+      - ["Corp Action", "Dividend"]
+      - ["Corp Action", "Dividend Updates"]

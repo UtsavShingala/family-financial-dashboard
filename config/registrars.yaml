@@ -1,0 +1,9 @@
+# substring match on NSE ipo-detail 'Name of the Registrar' -> allotment page
+kfin:     https://ipostatus.kfintech.com/
+mufg:     https://in.mpms.mufg.com/Initial_Offer/public-issues.html
+link intime: https://in.mpms.mufg.com/Initial_Offer/public-issues.html
+bigshare: https://ipo.bigshareonline.com/ipo_status.html
+maashitla: https://maashitla.com/allotment-status/public-issues
+skyline:  https://www.skylinerta.com/ipo.php
+cameo:    https://ipostatus1.cameoindia.com/
+purva:    https://www.purvashare.com/investor-service/ipo-query

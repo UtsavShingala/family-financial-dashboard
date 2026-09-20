@@ -1,0 +1,111 @@
+"""Regex extraction of an order value from Indian filing text. First tier; the LLM tier comes later.
+
+Handles: "Rs. 161 crore", "₹2,400 crores", "INR 55.5 Cr", "Rs 12,50,00,000" (plain rupees),
+"Rs. 85 lakhs", "USD 12 million" (recorded, not converted). Picks the amount whose surrounding
+text mentions an order-related keyword; falls back to the largest amount. Returns that text window
+as evidence. Matching runs on the whole text: splitting into sentences first breaks on "Rs.".
+"""
+
+import re
+from dataclasses import dataclass
+
+_CUR = r"(?P<cur>Rs\.?|INR|₹|Rupees|USD|US\$|\$|EUR|€|GBP|£)"
+_NUM = r"(?P<num>\d[\d,]*(?:\.\d+)?)"
+_UNIT = r"(?P<unit>crores?|crs?\.?|cr|lakhs?|lacs?|million|mn|mio|billion|bn)?"
+_AMOUNT = re.compile(rf"{_CUR}\s*{_NUM}\s*(?:/-)?\s*{_UNIT}\b", re.IGNORECASE)
+
+_KEYWORDS = re.compile(
+    r"order|contract|LOA|letter of award|worth|value|valued|aggregat|amounting|"
+    r"total consideration|bagged|awarded|received",
+    re.IGNORECASE,
+)
+_WINDOW = 160  # characters of context on each side of a match, used as evidence
+
+_INR = {"rs", "rs.", "inr", "₹", "rupees"}
+
+
+@dataclass(frozen=True)
+class OrderValue:
+    value_cr: float | None  # in ₹ crore when currency is INR, else None
+    amount: float  # as written, in the unit written
+    unit: str  # crore | lakh | million | billion | plain
+    currency: str  # INR | USD | EUR | GBP
+    evidence: str  # text window the number came from
+    source: str  # headline | pdf
+
+
+def _currency(token: str) -> str:
+    t = token.lower()
+    if t in _INR:
+        return "INR"
+    if t in {"usd", "us$", "$"}:
+        return "USD"
+    if t in {"eur", "€"}:
+        return "EUR"
+    return "GBP"
+
+
+def _unit(token: str | None) -> str:
+    t = (token or "").lower().rstrip(".")
+    if t.startswith("cr"):
+        return "crore"
+    if t.startswith(("lakh", "lac")):
+        return "lakh"
+    if t in {"million", "mn", "mio"}:
+        return "million"
+    if t in {"billion", "bn"}:
+        return "billion"
+    return "plain"
+
+
+def _to_crore(amount: float, unit: str) -> float:
+    return {
+        "crore": amount,
+        "lakh": amount / 100,
+        "million": amount / 10,
+        "billion": amount * 100,
+        "plain": amount / 1e7,
+    }[unit]
+
+
+def _window(text: str, start: int, end: int) -> str:
+    lo, hi = max(0, start - _WINDOW), min(len(text), end + _WINDOW)
+    return " ".join(text[lo:hi].split())
+
+
+def _candidates(text: str, source: str) -> list[OrderValue]:
+    flat = " ".join(text.split())
+    out: list[OrderValue] = []
+    for m in _AMOUNT.finditer(flat):
+        try:
+            amount = float(m.group("num").replace(",", ""))
+        except ValueError:
+            continue
+        if amount <= 0:
+            continue
+        unit = _unit(m.group("unit"))
+        cur = _currency(m.group("cur"))
+        # a bare "Rs. 5" with no unit is noise (fees, page numbers): need a unit or 7+ digit rupees
+        if unit == "plain" and amount < 1e6:
+            continue
+        value_cr = _to_crore(amount, unit) if cur == "INR" else None
+        out.append(
+            OrderValue(value_cr, amount, unit, cur, _window(flat, m.start(), m.end()), source)
+        )
+    return out
+
+
+def extract_order_value(headline: str | None, body: str | None) -> OrderValue | None:
+    """Best single order value from the headline first, then the PDF text."""
+    for text, source in ((headline or "", "headline"), (body or "", "pdf")):
+        cands = _candidates(text, source)
+        if not cands:
+            continue
+        keyed = [c for c in cands if _KEYWORDS.search(c.evidence)]
+        pool = keyed or cands
+        # prefer INR values we can size; among them take the largest (annexures list sub-amounts)
+        inr = [c for c in pool if c.value_cr is not None]
+        if inr:
+            return max(inr, key=lambda c: c.value_cr or 0)
+        return max(pool, key=lambda c: c.amount)
+    return None

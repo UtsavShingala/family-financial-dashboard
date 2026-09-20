@@ -1,0 +1,12 @@
+# RSS feeds used as context on stock pages. Never a trigger for anything.
+sources:
+  - name: moneycontrol-business
+    url: https://www.moneycontrol.com/rss/business.xml
+  - name: moneycontrol-markets
+    url: https://www.moneycontrol.com/rss/marketreports.xml
+  - name: et-markets
+    url: https://economictimes.indiatimes.com/markets/rssfeeds/1977021501.cms
+  - name: business-standard-markets
+    url: https://www.business-standard.com/rss/markets-106.rss
+  - name: livemint-markets
+    url: https://www.livemint.com/rss/markets

@@ -1,0 +1,16 @@
+# LLM ladder per task. First model is tried first; the next one on rate limit, error, invalid JSON
+# or a failed evidence check. All calls go through the OpenAI-compatible endpoint in LLM_BASE_URL.
+# IDs verified against https://openrouter.ai/api/v1/models on 2026-09-20; every model listed
+# supports structured outputs. Free models: 20 req/min, 50 req/day (1,000/day after a one-time
+# $10 credit). Paid fallbacks cost fractions of a rupee per filing.
+extract:
+  - qwen/qwen3.8-27b:free
+  - nvidia/nemotron-3-super-120b-a12b:free
+  - deepseek/deepseek-v4-flash          # $0.036 / $0.073 per MTok
+  - z-ai/glm-5.3-flash                  # $0.09 / $0.30 per MTok
+brief:
+  - deepseek/deepseek-v4.1-flash
+  - anthropic/claude-sonnet-5
+results_table:
+  - deepseek/deepseek-v4.1-flash
+  - anthropic/claude-sonnet-5

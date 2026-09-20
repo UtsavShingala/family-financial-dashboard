@@ -1,0 +1,207 @@
+"""Collector jobs: fetch one source each and upsert it. Logic lives in collect/ and normalise/."""
+
+import logging
+from datetime import date, datetime, timedelta
+
+import polars as pl
+from sqlalchemy import select
+
+from financial_dashboard.collect.amfi import nav as amfi_nav
+from financial_dashboard.collect.news import rss
+from financial_dashboard.collect.nse import eod, events, holidays
+from financial_dashboard.collect.yf import bars as yf_bars
+from financial_dashboard.core.time import IST, today_ist
+from financial_dashboard.db.models import (
+    BoardMeeting,
+    BulkBlockDeal,
+    CorporateAction,
+    DailyBar,
+    Holiday,
+    Instrument,
+    IntradayBar,
+    MfNav,
+    NewsItem,
+)
+from financial_dashboard.db.session import session, upsert
+from financial_dashboard.normalise import instruments as norm_instruments
+
+log = logging.getLogger(__name__)
+
+
+def last_trading_day(before: date | None = None) -> date:
+    d = (before or today_ist()) - timedelta(days=0)
+    for _ in range(10):
+        if holidays.is_trading_day(d):
+            return d
+        d -= timedelta(days=1)
+    return d
+
+
+def collect_holidays(year: int | None = None) -> dict:
+    rows = holidays.fetch(year)
+    with session() as s:
+        n = upsert(
+            s,
+            Holiday,
+            [
+                {"date": date.fromisoformat(r["date"]), "description": r["description"][:200]}
+                for r in rows
+            ],
+            ["date"],
+        )
+    return {"upserted": n}
+
+
+def collect_instruments(day: date | None = None) -> dict:
+    day = day or today_ist()
+    # the bhavcopy for today appears in the evening; use the last trading day that has one
+    nse_day = last_trading_day(day)
+    if not eod.bhavcopy_path(nse_day).exists() and eod.fetch_bhavcopy(nse_day) is None:
+        nse_day = last_trading_day(nse_day - timedelta(days=1))
+    return norm_instruments.refresh(day, nse_day)
+
+
+def collect_eod(day: date | None = None) -> dict:
+    """Delivery file + bhavcopy for the day -> daily_bar. No-op if NSE has not published yet."""
+    day = day or today_ist()
+    data = eod.fetch_delivery(day)
+    if data is None:
+        return {"upserted": 0, "note": "not published"}
+    df = eod.parse_delivery(data, day)
+    isins: dict[str, str] = {}
+    raw = eod.fetch_bhavcopy(day)
+    if raw:
+        isins = eod.parse_bhavcopy_isins(raw)
+    rows = [dict(r, isin=isins.get(r["symbol"])) for r in df.to_dicts()]
+    with session() as s:
+        n = upsert(s, DailyBar, rows, ["symbol", "date"])
+    return {"upserted": n, "date": day.isoformat()}
+
+
+def collect_board_meetings(day: date | None = None) -> dict:
+    day = day or today_ist()
+    rows = events.fetch_board_meetings(day)
+    recs = [
+        {
+            "symbol": r["symbol"],
+            "isin": r["isin"],
+            "company": (r["company"] or "")[:200],
+            "meeting_date": date.fromisoformat(r["meeting_date"]),
+            "purpose": (r["purpose"] or "")[:300],
+            "description": (r["description"] or "")[:2000],
+            "intimated_at": r["intimated_at"],
+            "attachment": (r["attachment"] or "")[:400] or None,
+        }
+        for r in rows
+    ]
+    with session() as s:
+        n = upsert(s, BoardMeeting, recs, ["symbol", "meeting_date", "purpose"])
+    return {"upserted": n}
+
+
+def collect_corporate_actions(day: date | None = None) -> dict:
+    day = day or today_ist()
+    rows = events.fetch_corporate_actions(day)
+    recs = [
+        {
+            "symbol": r["symbol"],
+            "isin": r["isin"],
+            "company": (r["company"] or "")[:200],
+            "series": r["series"],
+            "subject": r["subject"][:300],
+            "ex_date": date.fromisoformat(r["ex_date"]),
+            "record_date": date.fromisoformat(r["record_date"]),
+            "face_value": str(r["face_value"])[:10] if r.get("face_value") else None,
+        }
+        for r in rows
+    ]
+    with session() as s:
+        n = upsert(s, CorporateAction, recs, ["symbol", "ex_date", "subject"])
+    return {"upserted": n}
+
+
+def collect_deals(day: date | None = None) -> dict:
+    day = day or today_ist()
+    rows = events.fetch_deals(day)
+    recs = [
+        dict(r, date=date.fromisoformat(r["date"]), client_name=r["client_name"][:200])
+        for r in rows
+    ]
+    with session() as s:
+        n = upsert(
+            s,
+            BulkBlockDeal,
+            recs,
+            ["deal_type", "date", "symbol", "client_name", "buy_sell", "qty", "price"],
+        )
+    return {"upserted": n}
+
+
+def collect_amfi(day: date | None = None) -> dict:
+    day = day or today_ist()
+    rows = amfi_nav.parse(amfi_nav.fetch(day))
+    recs = [
+        dict(
+            r,
+            date=date.fromisoformat(r["date"]),
+            scheme_name=r["scheme_name"][:300],
+            plan=(r["plan"] or "")[:80] or None,  # Postgres enforces lengths; SQLite never did
+            option=(r["option"] or "")[:160] or None,
+        )
+        for r in rows
+    ]
+    with session() as s:
+        n = upsert(s, MfNav, recs, ["scheme_code", "date"])
+    return {"upserted": n}
+
+
+def collect_rss() -> dict:
+    items = rss.fetch_all()
+    with session() as s:
+        inst = s.execute(select(Instrument.isin, Instrument.name, Instrument.nse_symbol)).all()
+    names = {rss.name_key(name): isin for isin, name, _ in inst if name}
+    symbols = {sym: isin for isin, _, sym in inst if sym}
+    items = rss.match(items, names, symbols)
+    recs = [
+        {
+            "url": it["url"][:600],
+            "source": it["source"],
+            "title": it["title"][:500],
+            "summary": it["summary"][:600],
+            "published_at": datetime.fromisoformat(it["published_at"]),
+            "matched_isin": it["matched_isin"],
+            "matched_by": it["matched_by"],
+        }
+        for it in items
+        if it["url"] and it["title"]
+    ]
+    with session() as s:
+        n = upsert(s, NewsItem, recs, ["url"], update_cols=["matched_isin", "matched_by"])
+    return {"upserted": n, "matched": sum(1 for it in items if it["matched_isin"])}
+
+
+def collect_bars(symbols: list[str]) -> dict:
+    """5m bars for the given NSE symbols (the day's stage-1 passes)."""
+    total = 0
+    for sym in sorted(set(symbols)):
+        df = yf_bars.fetch_5m(sym)
+        if df is None:
+            continue
+        recent = df.filter(pl.col("ts") >= (datetime.now(IST) - timedelta(days=10)))
+        rows = [
+            {
+                "symbol": sym,
+                "ts": r["ts"],
+                "interval": "5m",
+                "open": r["open"],
+                "high": r["high"],
+                "low": r["low"],
+                "close": r["close"],
+                "volume": r["volume"],
+                "fetched_at": r["fetched_at"],
+            }
+            for r in recent.to_dicts()
+        ]
+        with session() as s:
+            total += upsert(s, IntradayBar, rows, ["symbol", "ts", "interval"])
+    return {"symbols": len(set(symbols)), "bars": total}

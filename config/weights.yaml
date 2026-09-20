@@ -1,0 +1,39 @@
+# Materiality weights. Never hardcode in Python. Bump `version` whenever anything here changes;
+# every score row stores the version it was computed with.
+version: 2
+effective_from: 2026-09-20
+
+# materiality = ratio * ratio_score + event * event_weight + novelty * novelty_score   (0..1)
+components:
+  ratio: 0.55
+  event: 0.30
+  novelty: 0.15
+
+# ratio_score is log-scaled between these two ratios of value to market cap: 1% -> 0, 100% -> 1.
+# A fixed scale, not a z-score: one week of data is too little to estimate a distribution.
+ratio_scale:
+  floor: 0.01
+  cap: 1.0
+
+# novelty_score: first-time customer/counterparty 1.0, unknown 0.5, repeat 0.0
+novelty:
+  first_time: 1.0
+  unknown: 0.5
+  repeat: 0.0
+
+event_weights:
+  ORDER_WIN: 1.0
+  ACQUISITION: 0.9
+  OPEN_OFFER: 0.9
+  RESTRUCTURE: 0.8
+  RESULT: 0.8
+  FUND_RAISE: 0.7
+  AGREEMENT: 0.6
+  INSOLVENCY: 0.6
+  CREDIT_RATING: 0.5
+  KMP_EXIT: 0.5
+  OPERATIONS: 0.5
+  CLARIFICATION: 0.4
+  BOARD_OUTCOME: 0.3
+  PRESS_RELEASE: 0.3
+  DIVIDEND: 0.3

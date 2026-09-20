@@ -1,0 +1,25 @@
+# Every external URL in one place. NSE moves routes without notice (three moved in 2025-26);
+# fixing one is an edit here, not in code. {placeholders} are filled by the collector.
+nse:
+  base: https://www.nseindia.com
+  warm_path: /option-chain            # any HTML page; the response sets the Akamai cookies
+  announcements: /api/corporate-announcements
+  board_meetings: /api/corporate-board-meetings
+  corporate_actions: /api/corporates-corporateActions
+  holidays: /api/holiday-master
+  preopen: /api/market-data-pre-open
+  bulk_block: /api/historicalOR/bulk-block-short-deals   # newer route; fallback below
+  bulk_block_legacy: /api/historical/bulk-deals
+  ipo_current: /api/ipo-current-issue
+  ipo_upcoming: /api/all-upcoming-issues
+  ipo_detail: /api/ipo-detail
+archives:
+  bhavcopy: https://nsearchives.nseindia.com/content/cm/BhavCopy_NSE_CM_0_0_0_{yyyymmdd}_F_0000.csv.zip
+  delivery: https://nsearchives.nseindia.com/products/content/sec_bhavdata_full_{ddmmyyyy}.csv
+amfi:
+  nav_all: https://portal.amfiindia.com/spages/NAVAll.txt
+bse:
+  announcements: https://api.bseindia.com/BseIndiaAPI/api/AnnSubCategoryGetData/w
+  scrip_master: https://api.bseindia.com/BseIndiaAPI/api/ListofScripData/w?Group=&Scripcode=&industry=&segment=Equity&status=Active
+  pdf_live: https://www.bseindia.com/xml-data/corpfiling/AttachLive/
+  pdf_his: https://www.bseindia.com/xml-data/corpfiling/AttachHis/
