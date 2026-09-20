@@ -8,7 +8,7 @@ import { HealthList } from "@/components/HealthList";
 import { AlertTriangle, ArrowDownRight, ArrowUpRight, Minus } from "@/components/Icons";
 import { PerformancePanel } from "@/components/PerformancePanel";
 import { CardSkeletons, Empty, ErrorNote, Honesty } from "@/components/States";
-import { Card, Chip, PageHeader, SectionTitle, StatTile, segmentBtn, segmentWrap } from "@/components/ui";
+import { Card, Chip, PageHeader, SectionTitle, StatTile, controlClass, segmentBtn, segmentWrap } from "@/components/ui";
 import { useApi } from "@/components/useApi";
 import { api, qs } from "@/lib/api";
 import { pct, price, rupees, shortDate, signedRupees } from "@/lib/format";
@@ -35,6 +35,36 @@ function Gain({ amount, percent, big = false }: { amount: number | null; percent
       <div className="text-[0.8125rem] font-medium tabular-nums">{pct(percent, 2)}</div>
     </div>
   );
+}
+
+type SortKey = "company" | "holding" | "today" | "value" | "pnl";
+
+// What each column sorts by, and the direction a first click gives: text A to Z, numbers
+// largest first. A holding with no price always goes last, whichever way the column runs.
+const SORTS: { key: SortKey; label: string; firstDesc: boolean; get: (p: Position) => number | string | null }[] = [
+  { key: "company", label: "Company", firstDesc: false, get: (p) => (p.symbol ?? p.name).toUpperCase() },
+  { key: "holding", label: "Holding", firstDesc: true, get: (p) => p.invested },
+  { key: "today", label: "Price now", firstDesc: true, get: (p) => p.day_change_pct },
+  { key: "value", label: "Value · share of total", firstDesc: true, get: (p) => p.value },
+  { key: "pnl", label: "Profit / loss", firstDesc: true, get: (p) => p.pnl },
+];
+const SORT_HINT: Record<SortKey, string> = {
+  company: "name",
+  holding: "money put in",
+  today: "today's change",
+  value: "value",
+  pnl: "profit or loss",
+};
+
+function sortPositions(rows: Position[], key: SortKey, desc: boolean): Position[] {
+  const get = SORTS.find((c) => c.key === key)!.get;
+  return [...rows].sort((a, b) => {
+    const x = get(a);
+    const y = get(b);
+    if (x === null || y === null) return x === y ? 0 : x === null ? 1 : -1;
+    const order = typeof x === "string" ? x.localeCompare(y as string) : x - (y as number);
+    return desc ? -order : order;
+  });
 }
 
 const COLS = "md:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,1fr)]";
@@ -64,14 +94,14 @@ function PositionRow({
       <div className={`grid grid-cols-2 items-center gap-x-6 gap-y-3 px-5 py-3.5 sm:px-6 ${COLS}`}>
         <div className="col-span-2 min-w-0 md:col-span-1">
           <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-            <Link href={`/stock/${encodeURIComponent(p.symbol ?? p.isin)}`} className="t-symbol text-[1.0625rem] hover:text-accent-ink">
+            <Link href={`/stock/${encodeURIComponent(p.symbol ?? p.isin)}`} className="t-symbol text-base hover:text-accent-ink">
               {p.symbol ?? p.isin}
             </Link>
             <span className="self-center">
               <LiquidityBadge isSme={p.is_sme} isIlliquid={p.is_illiquid} group={p.group} />
             </span>
           </div>
-          <div className="t-name truncate text-sm">{p.name}</div>
+          <div className="t-name truncate text-[0.8125rem]">{p.name}</div>
           {cautions > 0 && (
             <button
               type="button"
@@ -86,8 +116,8 @@ function PositionRow({
 
         <div className="min-w-0">
           <div className="t-overline md:hidden">Holding</div>
-          <div className="text-[0.9375rem] font-semibold tabular-nums">{p.qty.toLocaleString("en-IN")} shares</div>
-          <div className="t-meta tabular-nums">avg {price(p.avg_price)}</div>
+          <div className="text-sm font-semibold tabular-nums">{p.qty.toLocaleString("en-IN")} shares</div>
+          <div className="t-meta text-xs tabular-nums">avg {price(p.avg_price)}</div>
         </div>
 
         <div className="min-w-0">
@@ -196,6 +226,11 @@ export default function PortfolioPage() {
   const [version, setVersion] = useState(0);
   const { data, error, loading, stale } = useApi<PortfolioResponse>(`/portfolio${qs({ owner, v: version })}`);
   const reload = () => setVersion((v) => v + 1);
+  const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({ key: "value", desc: true });
+  const sortBy = (key: SortKey) =>
+    setSort((cur) =>
+      cur.key === key ? { key, desc: !cur.desc } : { key, desc: SORTS.find((c) => c.key === key)!.firstDesc },
+    );
   const t = data?.totals;
   const priceDate = data?.positions.find((p) => p.price_date)?.price_date;
 
@@ -278,15 +313,49 @@ export default function PortfolioPage() {
 
               <Card className="overflow-hidden">
                 <div className={`t-overline hidden gap-x-6 border-b border-line bg-surface-2/60 px-6 py-3 md:grid ${COLS}`}>
-                  <span>Company</span>
-                  <span>Holding</span>
-                  <span>Price now</span>
-                  <span>Value · share of total</span>
-                  <span>Profit / loss</span>
+                  {SORTS.map((c) => {
+                    const on = sort.key === c.key;
+                    return (
+                      <button
+                        key={c.key}
+                        type="button"
+                        onClick={() => sortBy(c.key)}
+                        title={`Sort by ${SORT_HINT[c.key]}`}
+                        aria-pressed={on}
+                        aria-label={`Sort by ${SORT_HINT[c.key]}${on ? (sort.desc ? ", largest first" : ", smallest first") : ""}`}
+                        className={`t-overline flex items-center gap-1 text-left transition-colors hover:text-ink ${on ? "text-ink" : ""}`}
+                      >
+                        {c.label}
+                        <span aria-hidden className={on ? "text-accent-ink" : "opacity-0"}>
+                          {sort.desc ? "↓" : "↑"}
+                        </span>
+                      </button>
+                    );
+                  })}
                   <span />
                 </div>
+                <div className="flex items-center gap-2 border-b border-line bg-surface-2/60 px-5 py-2.5 md:hidden">
+                  <label htmlFor="sort-by" className="t-overline">
+                    Sort by
+                  </label>
+                  <select
+                    id="sort-by"
+                    value={sort.key}
+                    onChange={(e) => sortBy(e.target.value as SortKey)}
+                    className={`${controlClass} h-9 flex-1`}
+                  >
+                    {SORTS.map((c) => (
+                      <option key={c.key} value={c.key}>
+                        {SORT_HINT[c.key][0].toUpperCase() + SORT_HINT[c.key].slice(1)}
+                      </option>
+                    ))}
+                  </select>
+                  <button type="button" onClick={() => sortBy(sort.key)} aria-label="Reverse the order" className={`${controlClass} h-9 px-3`}>
+                    {sort.desc ? "↓" : "↑"}
+                  </button>
+                </div>
                 <ul className="divide-y divide-line">
-                  {data.positions.map((p) => (
+                  {sortPositions(data.positions, sort.key, sort.desc).map((p) => (
                     <PositionRow key={p.isin} p={p} owners={data.owners} onChanged={reload} />
                   ))}
                 </ul>
