@@ -17,7 +17,7 @@ function shift(day: string, by: number): string {
 }
 
 const stepBtn =
-  "grid h-9 w-9 place-items-center rounded-lg border border-line bg-surface text-ink-2 transition-colors hover:border-line-strong hover:text-ink disabled:opacity-40";
+  "grid h-10 w-10 place-items-center rounded-lg border border-line bg-surface text-ink-2 transition-colors hover:border-line-strong hover:text-ink disabled:opacity-40";
 
 export default function TodayPage() {
   const today = isoDay(new Date());
@@ -27,7 +27,7 @@ export default function TodayPage() {
   const state = useApi<EventsResponse>(`/today${qs({ day, type, mainboard })}`);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <PageHeader
         title={day === today ? "Today" : longDate(day)}
         subtitle={
@@ -36,7 +36,7 @@ export default function TodayPage() {
             : "What companies told the exchange that day, ranked by how much it matters to them"
         }
       >
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-2">
           <button onClick={() => setDay(shift(day, -1))} className={stepBtn} aria-label="Previous day">
             <ChevronLeft />
           </button>
@@ -59,7 +59,7 @@ export default function TodayPage() {
           {day !== today && (
             <button
               onClick={() => setDay(today)}
-              className="ml-1 h-9 rounded-lg px-3 text-sm font-medium text-accent-ink hover:bg-accent-wash"
+              className="ml-1 h-10 rounded-lg px-3.5 text-[0.9375rem] font-semibold text-accent-ink hover:bg-accent-wash"
             >
               Today
             </button>

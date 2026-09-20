@@ -17,7 +17,7 @@ export default function WeekPage() {
   const { data } = state;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <PageHeader
         title="Worth a look"
         subtitle={

@@ -10,7 +10,13 @@ function summarise(events: FilingEvent[]) {
   const large = sized.filter((e) => (e.score.order_to_mcap ?? 0) >= 0.15);
   const traded = events.filter((e) => e.moved);
   const beat = traded.filter((e) => (e.moved?.vs_market_pct ?? 0) > 0);
-  return { total: events.length, sized: sized.length, large: large.length, traded: traded.length, beat: beat.length };
+  return {
+    total: events.length,
+    sized: sized.length,
+    large: large.length,
+    traded: traded.length,
+    beat: beat.length,
+  };
 }
 
 /** Summary strip + ranked cards + the "how to read this" rail. Shared by Today and Worth a look. */
@@ -28,24 +34,37 @@ export function EventList({
   const s = summarise(events);
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_260px]">
-      <div className={`min-w-0 space-y-4 transition-opacity ${stale ? "opacity-50" : ""}`}>
+    <div className="grid gap-x-12 gap-y-10 lg:grid-cols-[minmax(0,1fr)_300px] xl:grid-cols-[minmax(0,1fr)_340px]">
+      <div className={`min-w-0 space-y-5 transition-opacity ${stale ? "opacity-50" : ""}`}>
         {error && <ErrorNote message={error} />}
         {loading && <CardSkeletons />}
         {data && events.length === 0 && <Empty title="Nothing here">{emptyText}</Empty>}
         {events.length > 0 && (
           <>
-            <Card className="grid grid-cols-2 gap-x-6 gap-y-4 p-4 sm:grid-cols-4 sm:p-5">
-              <StatTile label="Filings that matter" value={s.total} hint="after the noise filter" />
-              <StatTile label="Sized" value={s.sized} hint="value found in the filing" />
-              <StatTile label="Large for the company" value={s.large} hint="15% of its value or more" />
-              <StatTile
-                label="Beat the market"
-                value={s.traded ? `${s.beat} of ${s.traded}` : "—"}
-                hint={s.traded ? "of those that have traded since" : "none have traded yet"}
-              />
+            <Card className="grid grid-cols-2 sm:grid-cols-4 sm:divide-x sm:divide-line">
+              {[
+                { label: "Filings that matter", value: s.total, hint: "after the noise filter" },
+                { label: "Sized", value: s.sized, hint: "value found in the filing" },
+                { label: "Large for the company", value: s.large, hint: "15% of its value or more" },
+                {
+                  label: "Beat the market",
+                  value: s.traded ? (
+                    <>
+                      {s.beat}
+                      <span className="text-ink-3"> / {s.traded}</span>
+                    </>
+                  ) : (
+                    "—"
+                  ),
+                  hint: s.traded ? "of those traded since" : "none have traded yet",
+                },
+              ].map((t) => (
+                <div key={t.label} className="p-5 sm:px-6">
+                  <StatTile label={t.label} value={t.value} hint={t.hint} />
+                </div>
+              ))}
             </Card>
-            <div className="space-y-3">
+            <div className="space-y-4">
               {events.map((e) => (
                 <EventCard key={e.id} e={e} showDate={showDate} />
               ))}
@@ -54,25 +73,28 @@ export function EventList({
         )}
       </div>
 
-      <aside className="space-y-6 lg:sticky lg:top-20 lg:self-start">
-        <div className="space-y-3">
+      <aside className="space-y-8 lg:sticky lg:top-24 lg:self-start">
+        <Card className="space-y-4 p-5">
           <SectionTitle>How to read this</SectionTitle>
-          <p className="text-xs leading-relaxed text-ink-2">
-            Each filing is ranked by its size <em>next to the company</em>, not by the rupee amount.
-            A ₹161 crore order is huge for a ₹114 crore company and a footnote for a giant.
+          <p className="text-sm leading-relaxed text-ink-2">
+            Each filing is ranked by its size <strong className="font-bold text-ink">next to the company</strong>,
+            not by the rupee amount. A ₹161 crore order is huge for a ₹114 crore company and a
+            footnote for a giant.
           </p>
           <TierLegend />
-        </div>
-        <div className="space-y-2">
+        </Card>
+        <div className="space-y-2.5 px-1">
           <SectionTitle>Price moves</SectionTitle>
-          <p className="text-xs leading-relaxed text-ink-2">
-            <span className="font-medium text-up">Green</span> and{" "}
-            <span className="font-medium text-down">red</span> appear only where a share price
+          <p className="text-sm leading-relaxed text-ink-2">
+            <span className="font-bold text-up">Green</span> and{" "}
+            <span className="font-bold text-down">red</span> appear only where a share price
             actually went up or down after the filing. The size of an event is never coloured as
             good or bad.
           </p>
         </div>
-        <Honesty />
+        <div className="px-1">
+          <Honesty />
+        </div>
       </aside>
     </div>
   );

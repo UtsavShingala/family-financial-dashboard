@@ -17,17 +17,17 @@ export function MovedText({ e }: { e: Pick<FilingEvent, "moved" | "moved_reason"
     const Icon = flat ? Minus : up ? ArrowUpRight : ArrowDownRight;
     const vs = moved.vs_market_pct;
     main = (
-      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-        <span className={`inline-flex items-center gap-1 text-base font-semibold ${tone}`}>
-          <Icon className="h-4 w-4 self-center" />
+      <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+        <span className={`inline-flex items-center gap-1 text-xl font-bold tracking-tight ${tone}`}>
+          <Icon className="h-5 w-5 self-center" />
           {pct(moved.stock_pct)}
         </span>
-        <span className="text-xs text-ink-3">
-          since the filing · {moved.sessions} session{moved.sessions === 1 ? "" : "s"}
+        <span className="t-meta">
+          since the filing, over {moved.sessions} session{moved.sessions === 1 ? "" : "s"}
           {vs !== null && (
             <>
-              {" "}
-              · <span className="text-ink-2">{pct(vs)}</span> vs the market
+              {" · "}
+              <span className="font-semibold text-ink-2">{pct(vs)}</span> against the market
             </>
           )}
         </span>
@@ -35,8 +35,8 @@ export function MovedText({ e }: { e: Pick<FilingEvent, "moved" | "moved_reason"
     );
   } else {
     main = (
-      <div className="flex items-center gap-1.5 text-xs text-ink-3">
-        <Clock className="h-3.5 w-3.5" />
+      <div className="t-meta flex items-center gap-2">
+        <Clock />
         {reason === "no_price_data"
           ? "No price data: this stock is not listed on NSE"
           : "Not traded on this news yet: the next session has not closed"}
@@ -48,9 +48,10 @@ export function MovedText({ e }: { e: Pick<FilingEvent, "moved" | "moved_reason"
     <div>
       {main}
       {precedent && (
-        <p className="mt-1 text-xs text-ink-3">
+        <p className="t-meta mt-1">
           Last {precedent.n} similar filing{precedent.n === 1 ? "" : "s"} by this company: median{" "}
-          <span className="text-ink-2">{pct(precedent.median_ret_5d)}</span> over 5 sessions
+          <span className="font-semibold text-ink-2">{pct(precedent.median_ret_5d)}</span> over 5
+          sessions
           {precedent.gave_back > 0 && `, ${precedent.gave_back} gave the first-day move back`}.
         </p>
       )}

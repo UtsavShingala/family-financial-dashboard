@@ -53,14 +53,14 @@ export function Nav() {
   return (
     <header className="sticky top-0 z-20 border-b border-line bg-page/90 backdrop-blur-md">
       {/* Row 1: brand, search, actions. Row 2 on phones: the tabs, full width and scrollable. */}
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-3 px-3 sm:gap-x-6 sm:px-6">
-        <Link href="/" className="flex shrink-0 items-center gap-2 py-2.5 font-semibold tracking-tight" aria-label="Family Dashboard, home">
-          <Logo className="h-7 w-7" />
+      <div className="frame flex flex-wrap items-center gap-x-3 sm:gap-x-8">
+        <Link href="/" className="flex shrink-0 items-center gap-2.5 py-2.5 text-[17px] font-bold tracking-tight" aria-label="Family Dashboard, home">
+          <Logo className="h-8 w-8" />
           <span className="hidden min-[420px]:inline">Family Dashboard</span>
         </Link>
 
         <nav
-          className="no-scrollbar order-last -mx-3 flex w-[calc(100%+1.5rem)] gap-1 overflow-x-auto border-t border-line px-3 text-sm sm:order-none sm:mx-0 sm:w-auto sm:border-t-0 sm:px-0"
+          className="no-scrollbar order-last -mx-3.5 flex w-[calc(100%+1.75rem)] gap-1 overflow-x-auto border-t border-line px-3.5 text-[15px] sm:order-none sm:mx-0 sm:w-auto sm:border-t-0 sm:px-0"
           aria-label="Main"
         >
           {LINKS.map((l) => {
@@ -72,8 +72,8 @@ export function Nav() {
                 aria-current={active ? "page" : undefined}
                 className={`-mb-px shrink-0 whitespace-nowrap border-b-2 px-3 py-3 transition-colors sm:py-4 ${
                   active
-                    ? "border-accent font-medium text-ink"
-                    : "border-transparent text-ink-3 hover:text-ink"
+                    ? "border-accent font-semibold text-ink"
+                    : "border-transparent font-medium text-ink-3 hover:text-ink"
                 }`}
               >
                 {l.label}

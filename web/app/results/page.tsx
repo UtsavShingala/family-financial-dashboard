@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { CardSkeletons, Empty, ErrorNote } from "@/components/States";
-import { Card, Chip, PageHeader, SectionTitle } from "@/components/ui";
+import { Card, Chip, PageHeader, SectionTitle, segmentBtn, segmentWrap } from "@/components/ui";
 import { useApi } from "@/components/useApi";
 import { qs } from "@/lib/api";
 import { crore, inDays, shortDate, weekday } from "@/lib/format";
@@ -39,14 +39,14 @@ function groupBy<T>(rows: T[], key: (r: T) => string): [string, T[]][] {
 
 function DayHeader({ date, daysAway, count }: { date: string; daysAway: number; count: number }) {
   return (
-    <div className="flex items-baseline justify-between gap-3 border-b border-line bg-surface-2/60 px-4 py-2.5">
-      <div className="text-sm">
-        <span className="font-semibold">{shortDate(date)}</span>{" "}
-        <span className="text-ink-3">
+    <div className="flex items-baseline justify-between gap-3 border-b border-line bg-surface-2/60 px-5 py-3">
+      <div className="flex flex-wrap items-baseline gap-x-2.5">
+        <span className="text-[1.0625rem] font-bold tracking-tight">{shortDate(date)}</span>
+        <span className="t-meta">
           {weekday(date)} · {inDays(daysAway)}
         </span>
       </div>
-      <span className="text-xs text-ink-3">{count}</span>
+      <span className="t-meta font-semibold tabular-nums">{count}</span>
     </div>
   );
 }
@@ -69,12 +69,12 @@ export default function CalendarPage() {
   const actionDays = groupBy<Action>(data?.corporate_actions ?? [], (c) => c.ex_date);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <PageHeader
         title="Calendar"
         subtitle="The next 14 days. Companies must tell the exchange in advance when their board meets, and results days are when prices move most."
       >
-        <div className="inline-flex h-9 rounded-lg border border-line bg-surface p-0.5 text-sm" role="group" aria-label="Which meetings">
+        <div className={segmentWrap} role="group" aria-label="Which meetings">
           {[
             { v: true, label: "Results only" },
             { v: false, label: "All meetings" },
@@ -84,9 +84,7 @@ export default function CalendarPage() {
               type="button"
               aria-pressed={resultsOnly === o.v}
               onClick={() => setResultsOnly(o.v)}
-              className={`rounded-md px-3 transition-colors ${
-                resultsOnly === o.v ? "bg-surface-2 font-medium text-ink" : "text-ink-3 hover:text-ink"
-              }`}
+              className={segmentBtn(resultsOnly === o.v)}
             >
               {o.label}
             </button>
@@ -98,8 +96,8 @@ export default function CalendarPage() {
       {loading && <CardSkeletons count={3} />}
 
       {data && (
-        <div className={`grid gap-8 transition-opacity lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] ${stale ? "opacity-50" : ""}`}>
-          <section className="space-y-3">
+        <div className={`grid gap-x-12 gap-y-10 transition-opacity lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] ${stale ? "opacity-50" : ""}`}>
+          <section className="space-y-4">
             <SectionTitle>Board meetings</SectionTitle>
             {meetingDays.length === 0 && <Empty>No meetings in this period.</Empty>}
             {meetingDays.map(([date, list]) => (
@@ -107,17 +105,17 @@ export default function CalendarPage() {
                 <DayHeader date={date} daysAway={list[0].days_away} count={list.length} />
                 <ul className="divide-y divide-line">
                   {list.map((m) => (
-                    <li key={m.symbol} className="px-4 py-3">
-                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                        <Link href={`/stock/${encodeURIComponent(m.symbol)}`} className="text-sm font-semibold hover:text-accent-ink">
+                    <li key={m.symbol} className="px-5 py-3.5">
+                      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                        <Link href={`/stock/${encodeURIComponent(m.symbol)}`} className="text-base font-bold tracking-tight hover:text-accent-ink">
                           {m.symbol}
                         </Link>
-                        <span className="truncate text-sm text-ink-2">{m.name}</span>
+                        <span className="t-name min-w-0 truncate">{m.name}</span>
                         {m.is_results && <Chip>Results</Chip>}
-                        {m.mcap_cr !== null && <span className="ml-auto text-xs text-ink-3">{crore(m.mcap_cr)}</span>}
+                        {m.mcap_cr !== null && <span className="t-meta ml-auto font-semibold tabular-nums">{crore(m.mcap_cr)}</span>}
                       </div>
                       {(m.description ?? m.purpose) && (
-                        <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-ink-3">{m.description ?? m.purpose}</p>
+                        <p className="t-meta mt-1.5 line-clamp-2 leading-relaxed">{m.description ?? m.purpose}</p>
                       )}
                     </li>
                   ))}
@@ -126,9 +124,9 @@ export default function CalendarPage() {
             ))}
           </section>
 
-          <section className="space-y-3">
+          <section className="space-y-4">
             <SectionTitle>Dividends, splits, bonuses</SectionTitle>
-            <p className="text-xs text-ink-3">
+            <p className="t-meta">
               Listed by ex-date: buy before this date to receive it.
             </p>
             {actionDays.length === 0 && <Empty>None in this period.</Empty>}
@@ -139,12 +137,12 @@ export default function CalendarPage() {
                   {list.map((c) => {
                     const { label, amount } = splitAmount(c.subject);
                     return (
-                      <li key={`${c.symbol}-${c.subject}`} className="flex items-baseline gap-3 px-4 py-2.5 text-sm">
-                        <Link href={`/stock/${encodeURIComponent(c.symbol)}`} className="font-semibold hover:text-accent-ink">
+                      <li key={`${c.symbol}-${c.subject}`} className="flex items-baseline gap-3 px-5 py-3">
+                        <Link href={`/stock/${encodeURIComponent(c.symbol)}`} className="text-base font-bold tracking-tight hover:text-accent-ink">
                           {c.symbol}
                         </Link>
-                        <span className="min-w-0 flex-1 truncate text-ink-3">{label}</span>
-                        {amount && <span className="shrink-0 font-medium tabular-nums">{amount}</span>}
+                        <span className="min-w-0 flex-1 truncate text-sm text-ink-2">{label}</span>
+                        {amount && <span className="shrink-0 text-base font-bold tabular-nums">{amount}</span>}
                       </li>
                     );
                   })}

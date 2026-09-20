@@ -19,7 +19,7 @@ function Results() {
   );
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
+    <div className="max-w-4xl space-y-8">
       <PageHeader
         title={q ? <>Results for “{q}”</> : "Search"}
         subtitle="Find a company by name, NSE or BSE symbol, BSE code or ISIN."
@@ -34,20 +34,20 @@ function Results() {
             <Link
               key={r.isin}
               href={`/stock/${encodeURIComponent(r.symbol ?? r.isin)}`}
-              className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-surface-2"
+              className="flex items-center gap-4 px-5 py-4 transition-colors hover:bg-surface-2"
             >
               <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-semibold">{r.symbol ?? r.isin}</span>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <span className="t-symbol">{r.symbol ?? r.isin}</span>
                   <LiquidityBadge isSme={r.is_sme} isIlliquid={false} group={r.group} />
                 </div>
-                <div className="truncate text-sm text-ink-2">{r.name}</div>
+                <div className="t-name mt-0.5 truncate">{r.name}</div>
               </div>
-              <div className="text-right text-sm">
-                <div className="font-medium tabular-nums">{crore(r.mcap_cr)}</div>
-                {!r.has_prices && <div className="text-xs text-ink-3">no price data</div>}
+              <div className="text-right">
+                <div className="text-base font-bold tabular-nums">{crore(r.mcap_cr)}</div>
+                {!r.has_prices && <div className="t-meta">no price data</div>}
               </div>
-              <ChevronRight className="h-4 w-4 text-ink-3" />
+              <ChevronRight className="h-5 w-5 text-ink-3" />
             </Link>
           ))}
         </Card>

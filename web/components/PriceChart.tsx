@@ -8,8 +8,8 @@ import type { Bar } from "@/lib/types";
 // grid, an end dot with a surface ring, and a crosshair + tooltip. The line wears the accent,
 // not green or red: direction is already stated by the delta beside the price.
 
-const H = 236; // includes the x-axis band, so the card never scrolls
-const PAD = { top: 12, right: 56, bottom: 26, left: 8 };
+const H = 300; // includes the x-axis band, so the card never scrolls
+const PAD = { top: 14, right: 64, bottom: 30, left: 8 };
 
 function niceTicks(min: number, max: number, count = 4): number[] {
   const span = max - min || 1;
@@ -84,7 +84,7 @@ export function PriceChart({ bars }: { bars: Bar[] }) {
             <text
               x={PAD.left + iw + 8}
               y={y(t) + 4}
-              fontSize="11"
+              fontSize="12.5"
               fill="var(--ink-3)"
               style={{ fontVariantNumeric: "tabular-nums" }}
             >
@@ -97,7 +97,7 @@ export function PriceChart({ bars }: { bars: Bar[] }) {
             key={i}
             x={x(i)}
             y={H - 6}
-            fontSize="11"
+            fontSize="12.5"
             fill="var(--ink-3)"
             textAnchor={i === 0 ? "start" : i === last ? "end" : "middle"}
           >
@@ -114,23 +114,23 @@ export function PriceChart({ bars }: { bars: Bar[] }) {
 
       {hover !== null && (
         <div
-          className="pointer-events-none absolute top-0 w-[150px] rounded-lg border border-line bg-surface px-3 py-2 text-xs shadow-card"
+          className="pointer-events-none absolute top-0 w-[150px] rounded-xl border border-line bg-surface px-3.5 py-2.5 text-xs shadow-card"
           style={{ left: tipLeft }}
         >
           <div className="text-ink-3">{shortDate(a.date)}</div>
-          <div className="text-sm font-semibold">{price(a.close)}</div>
+          <div className="text-lg font-bold tracking-tight">{price(a.close)}</div>
           {a.deliv_pct !== null && <div className="text-ink-3">{a.deliv_pct.toFixed(0)}% taken for delivery</div>}
         </div>
       )}
 
-      <details className="mt-2 text-xs">
+      <details className="mt-3 text-sm">
         <summary className="cursor-pointer text-ink-3 hover:text-ink-2">Show as a table</summary>
         <div className="mt-2 max-h-64 overflow-auto rounded-lg border border-line">
           <table className="w-full text-left tabular-nums">
             <thead className="sticky top-0 bg-surface-2 text-ink-3">
               <tr>
                 {["Date", "Close", "High", "Low", "Delivery"].map((h) => (
-                  <th key={h} className="px-3 py-1.5 font-medium">
+                  <th key={h} className="px-4 py-2 font-semibold">
                     {h}
                   </th>
                 ))}
@@ -139,11 +139,11 @@ export function PriceChart({ bars }: { bars: Bar[] }) {
             <tbody>
               {[...pts].reverse().map((b) => (
                 <tr key={b.date} className="border-t border-line">
-                  <td className="px-3 py-1.5">{shortDate(b.date)}</td>
-                  <td className="px-3 py-1.5">{price(b.close)}</td>
-                  <td className="px-3 py-1.5">{price(b.high)}</td>
-                  <td className="px-3 py-1.5">{price(b.low)}</td>
-                  <td className="px-3 py-1.5">{b.deliv_pct !== null ? `${b.deliv_pct.toFixed(0)}%` : "—"}</td>
+                  <td className="px-4 py-2">{shortDate(b.date)}</td>
+                  <td className="px-4 py-2">{price(b.close)}</td>
+                  <td className="px-4 py-2">{price(b.high)}</td>
+                  <td className="px-4 py-2">{price(b.low)}</td>
+                  <td className="px-4 py-2">{b.deliv_pct !== null ? `${b.deliv_pct.toFixed(0)}%` : "—"}</td>
                 </tr>
               ))}
             </tbody>

@@ -21,9 +21,9 @@ export function LiquidityBadge({
   return (
     <span
       title={title}
-      className="inline-flex items-center gap-1 rounded-md bg-warn-wash px-1.5 py-0.5 text-[11px] font-medium text-warn-ink"
+      className="inline-flex items-center gap-1 rounded-md bg-warn-wash px-2 py-0.5 text-xs font-semibold text-warn-ink"
     >
-      <AlertTriangle className="h-3 w-3" />
+      <AlertTriangle className="h-3.5 w-3.5" />
       {label}
     </span>
   );
