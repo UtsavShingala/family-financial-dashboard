@@ -72,6 +72,10 @@ def upsert(
     for r in rows:
         keys.extend(k for k in r if k not in keys)
     rows = [{k: r.get(k) for k in keys} for r in rows]
+    # Postgres refuses one statement that updates the same row twice (CardinalityViolation), and
+    # sources do repeat themselves: NSE once listed one board meeting twice in a single reply.
+    # Keep the last row per key, which is what two separate updates would have left behind.
+    rows = list({tuple(r.get(c) for c in conflict_cols): r for r in rows}.values())
     table = model.__table__
     dialect = s.get_bind().dialect.name
     insert = postgresql.insert if dialect == "postgresql" else sqlite.insert
