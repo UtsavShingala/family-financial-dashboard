@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { Nav } from "@/components/Nav";
+import { StatusBanner, StatusFooter } from "@/components/SiteStatus";
 import { themeBootScript } from "@/lib/theme";
 import "./globals.css";
 
@@ -39,7 +40,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       </head>
       <body className="flex min-h-full flex-col">
         <Nav />
-        <main className="frame flex-1 pb-20 pt-6 sm:pt-9">{children}</main>
+        <StatusBanner />
+        <main className="frame flex-1 pb-12 pt-6 sm:pt-9">{children}</main>
+        <StatusFooter />
       </body>
     </html>
   );

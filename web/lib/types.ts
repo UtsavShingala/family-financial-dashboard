@@ -270,3 +270,27 @@ export interface PerformanceResponse {
     lots_skipped: number;
   } | null;
 }
+
+export interface StatusFinding {
+  check: string;
+  status: "ok" | "warn" | "fail";
+  title: string;
+  detail: string;
+}
+
+export interface StatusResponse {
+  status: "ok" | "warn" | "fail";
+  ok: number;
+  warn: number;
+  fail: number;
+  checked_at: string;
+  findings: StatusFinding[];
+  jobs: {
+    job: string;
+    ok: boolean | null;
+    rows: number | null;
+    started_at: string | null;
+    finished_at: string | null;
+    message: string | null;
+  }[];
+}

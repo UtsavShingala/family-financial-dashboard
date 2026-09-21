@@ -5,9 +5,15 @@ from datetime import UTC, datetime
 
 from sqlalchemy import func, select
 
+from financial_dashboard.core.time import IST
 from financial_dashboard.db.models import JobRun
 from financial_dashboard.db.session import session
 from financial_dashboard.measure import doctor
+
+
+def _ist(ts: datetime | None) -> str | None:
+    """Stored in UTC, shown in IST: the pages print the clock time straight from this string."""
+    return ts.astimezone(IST).isoformat() if ts else None
 
 
 def latest_runs() -> list[dict]:
@@ -27,8 +33,8 @@ def latest_runs() -> list[dict]:
                 "job": r.job,
                 "ok": r.ok,
                 "rows": r.rows,
-                "started_at": r.started_at.isoformat() if r.started_at else None,
-                "finished_at": r.finished_at.isoformat() if r.finished_at else None,
+                "started_at": _ist(r.started_at),
+                "finished_at": _ist(r.finished_at),
                 "message": r.message,
             }
             for r in rows
@@ -47,7 +53,7 @@ def status() -> dict:
         return _status_cache[1]
     result = {
         **doctor.summary(doctor.run_checks()),
-        "checked_at": datetime.now(UTC).isoformat(),
+        "checked_at": _ist(datetime.now(UTC)),
         "jobs": latest_runs(),
     }
     _status_cache = (now, result)
