@@ -30,6 +30,10 @@ class Settings(BaseSettings):
     jwt_secret: str = ""
     session_days: int = 30
 
+    # a second home for the nightly database dump: an external drive, or a folder a sync client
+    # uploads. Empty = backups stay only on this disk.
+    backup_copy_dir: str = ""
+
     tz: str = "Asia/Kolkata"
     log_level: str = "INFO"
 

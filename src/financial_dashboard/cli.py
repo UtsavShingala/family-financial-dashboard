@@ -173,6 +173,18 @@ def backfill_prices(
 
 
 @app.command()
+def backup() -> None:
+    """Dump the database to data/backup (and to BACKUP_COPY_DIR when set)."""
+    from financial_dashboard.jobs.backup import run
+    from financial_dashboard.jobs.runner import run_job
+
+    result = run_job("backup", run)
+    typer.echo(result)
+    if result is None:
+        raise typer.Exit(1)
+
+
+@app.command()
 def outcomes() -> None:
     """Compute forward returns (1d / 5d / 20d vs market) for scored events."""
     from financial_dashboard.jobs.runner import run_job
