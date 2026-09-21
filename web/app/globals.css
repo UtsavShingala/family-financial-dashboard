@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* `rail:` styles apply while the sidebar is collapsed to icons (data-nav="rail" on <html>) */
+@custom-variant rail (&:where([data-nav="rail"] *));
+
 /*
   Design tokens. Every colour on the site is one of these roles; components never use raw hex
   or Tailwind's grey scales. Values were measured, not eyeballed:
@@ -37,6 +40,20 @@
   --tier-5: #123a73;
   --track: #e2e8f1;
   --shadow: 0 1px 2px rgba(60, 45, 20, 0.05), 0 1px 1px rgba(60, 45, 20, 0.04);
+  /* sidebar: a deep navy panel beside the cream page. Inactive text 8.3:1, active 14.6:1 */
+  --side: #14284b;
+  --side-ink: #ffffff;
+  --side-ink-2: #b8c4da;
+  --side-line: rgba(255, 255, 255, 0.1);
+  --side-active: rgba(255, 255, 255, 0.13);
+  --side-hover: rgba(255, 255, 255, 0.07);
+  --side-ok: #7fb1ee;
+  --side-warn: #fab219;
+  --side-w: 15rem;
+}
+
+:root[data-nav="rail"] {
+  --side-w: 4.5rem;
 }
 
 /* dark: the same ramps re-stepped for a dark surface, not an automatic flip */
@@ -66,6 +83,12 @@
   --tier-5: #9ec5f4;
   --track: #1e2a3a;
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+  --side: #111b2c;
+  --side-ink: #ffffff;
+  --side-ink-2: #a9b5c9;
+  --side-line: rgba(255, 255, 255, 0.08);
+  --side-active: rgba(255, 255, 255, 0.1);
+  --side-hover: rgba(255, 255, 255, 0.05);
 }
 
 @theme inline {
@@ -92,6 +115,14 @@
   --color-tier-4: var(--tier-4);
   --color-tier-5: var(--tier-5);
   --color-track: var(--track);
+  --color-side: var(--side);
+  --color-side-ink: var(--side-ink);
+  --color-side-ink-2: var(--side-ink-2);
+  --color-side-line: var(--side-line);
+  --color-side-active: var(--side-active);
+  --color-side-hover: var(--side-hover);
+  --color-side-ok: var(--side-ok);
+  --color-side-warn: var(--side-warn);
   --font-sans: var(--font-geist-sans), system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
   --shadow-card: var(--shadow);

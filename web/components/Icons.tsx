@@ -124,14 +124,41 @@ export const LogOut = (p: P) => (
     <path d="M9 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h3M15 8l4 4-4 4M19 12H9" />
   </Svg>
 );
+export const Star = (p: P) => (
+  <Svg {...p}>
+    <path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9Z" />
+  </Svg>
+);
+export const Briefcase = (p: P) => (
+  <Svg {...p}>
+    <rect x="3" y="7" width="18" height="13" rx="2" />
+    <path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M3 12.5h18" />
+  </Svg>
+);
+export const Activity = (p: P) => (
+  <Svg {...p}>
+    <path d="M3 12h4l2.5-6 5 12 2.5-6h4" />
+  </Svg>
+);
+export const PanelLeft = (p: P) => (
+  <Svg {...p}>
+    <rect x="3" y="4" width="18" height="16" rx="2" />
+    <path d="M9 4v16" />
+  </Svg>
+);
 
-/** The product mark: three rising bars, the last one in the accent. */
-export function Logo({ className = "h-6 w-6" }: { className?: string }) {
+/**
+ * The product mark: three rising bars, the last one in the accent. `inverse` draws it on a light
+ * square, for dark backgrounds such as the sidebar.
+ */
+export function Logo({ className = "h-6 w-6", inverse = false }: { className?: string; inverse?: boolean }) {
+  const square = inverse ? "#ffffff" : "var(--ink)";
+  const bars = inverse ? "var(--side)" : "var(--page)";
   return (
     <svg viewBox="0 0 24 24" className={className} aria-hidden>
-      <rect x="1" y="1" width="22" height="22" rx="6" fill="var(--ink)" />
-      <rect x="6" y="12.5" width="3" height="5.5" rx="1" fill="var(--page)" opacity="0.55" />
-      <rect x="10.5" y="9.5" width="3" height="8.5" rx="1" fill="var(--page)" opacity="0.8" />
+      <rect x="1" y="1" width="22" height="22" rx="6" fill={square} />
+      <rect x="6" y="12.5" width="3" height="5.5" rx="1" fill={bars} opacity="0.55" />
+      <rect x="10.5" y="9.5" width="3" height="8.5" rx="1" fill={bars} opacity="0.8" />
       <rect x="15" y="6" width="3" height="12" rx="1" fill="var(--accent)" />
     </svg>
   );

@@ -21,7 +21,14 @@ function subscribe(cb: () => void) {
   };
 }
 
-export function ThemeToggle() {
+export function ThemeToggle({
+  className = "grid h-9 w-9 place-items-center rounded-lg text-ink-3 transition-colors hover:bg-surface-2 hover:text-ink",
+  withLabel = false,
+}: {
+  className?: string;
+  /** Show the words beside the icon (the sidebar does; the phone bar does not). */
+  withLabel?: boolean;
+}) {
   // the server snapshot is "light"; the stored choice arrives on hydration, no state-in-effect
   const theme = useSyncExternalStore(subscribe, current, () => "light" as const);
   const next = theme === "dark" ? "light" : "dark";
@@ -40,9 +47,10 @@ export function ThemeToggle() {
       }}
       aria-label={`Switch to the ${next} theme`}
       title={`Switch to the ${next} theme`}
-      className="grid h-9 w-9 place-items-center rounded-lg text-ink-3 transition-colors hover:bg-surface-2 hover:text-ink"
+      className={className}
     >
       {theme === "dark" ? <Sun /> : <Moon />}
+      {withLabel && <span className="truncate rail:hidden">{theme === "dark" ? "Light theme" : "Dark theme"}</span>}
     </button>
   );
 }

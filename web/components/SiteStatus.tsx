@@ -20,7 +20,7 @@ function loadStatus(): Promise<StatusResponse | null> {
   return inflight;
 }
 
-function useStatus(): StatusResponse | null {
+export function useStatus(): StatusResponse | null {
   const pathname = usePathname();
   const [data, setData] = useState<StatusResponse | null>(null);
   useEffect(() => {
@@ -54,7 +54,7 @@ export function StatusBanner() {
   );
 }
 
-/** A quiet line at the foot of every page: the state in words, and the way to the Status page. */
+/** A quiet line at the foot of every page on phones; on wide screens the sidebar carries it. */
 export function StatusFooter() {
   const s = useStatus();
   if (!s) return null;
@@ -65,7 +65,7 @@ export function StatusFooter() {
         ? `${s.warn} thing${s.warn === 1 ? "" : "s"} to look at`
         : `${s.fail} problem${s.fail === 1 ? "" : "s"} with the data`;
   return (
-    <footer className="frame pb-8">
+    <footer className="frame pb-8 lg:hidden">
       <Link href="/status" className="t-meta inline-flex items-center gap-2 hover:text-ink-2">
         <span
           aria-hidden
@@ -75,4 +75,11 @@ export function StatusFooter() {
       </Link>
     </footer>
   );
+}
+
+/** The same state in words, for the sidebar and anywhere else that needs it. */
+export function statusWords(s: StatusResponse): string {
+  if (s.status === "ok") return "All checks passed";
+  if (s.status === "warn") return `${s.warn} thing${s.warn === 1 ? "" : "s"} to look at`;
+  return `${s.fail} problem${s.fail === 1 ? "" : "s"} with the data`;
 }

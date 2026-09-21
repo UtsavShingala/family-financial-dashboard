@@ -1,8 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
-import { Nav } from "@/components/Nav";
-import { StatusBanner, StatusFooter } from "@/components/SiteStatus";
-import { themeBootScript } from "@/lib/theme";
+import { AppShell } from "@/components/AppShell";
+import { bootScript } from "@/lib/theme";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -26,6 +25,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   themeColor: "#f6f1e7", // the cream canvas, so the phone's browser bar matches the page
+  viewportFit: "cover", // lets the bottom tab bar sit above the iPhone home indicator
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -33,16 +33,13 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full`}
-      suppressHydrationWarning // the boot script may stamp data-theme before React hydrates
+      suppressHydrationWarning // the boot script may stamp data-theme / data-nav before React hydrates
     >
       <head>
-        <script dangerouslySetInnerHTML={{ __html: themeBootScript }} />
+        <script dangerouslySetInnerHTML={{ __html: bootScript }} />
       </head>
       <body className="flex min-h-full flex-col">
-        <Nav />
-        <StatusBanner />
-        <main className="frame flex-1 pb-12 pt-6 sm:pt-9">{children}</main>
-        <StatusFooter />
+        <AppShell>{children}</AppShell>
       </body>
     </html>
   );
