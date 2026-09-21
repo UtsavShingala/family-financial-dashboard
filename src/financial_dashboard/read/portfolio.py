@@ -17,6 +17,7 @@ from financial_dashboard.db.models import (
     Instrument,
 )
 from financial_dashboard.db.session import session
+from financial_dashboard.portfolio.action import decide
 from financial_dashboard.portfolio.health import HoldingFacts, check
 from financial_dashboard.portfolio.holdings import Lot, Quote, add_weights, position, totals
 from financial_dashboard.portfolio.performance import (
@@ -94,8 +95,11 @@ def portfolio(owner: str | None = None) -> dict:
         add_weights(positions)
         bench = _series(s, BENCHMARK_SYMBOL)
         today = today_ist()
+        priced = sum(1 for p in positions if p["value"] is not None)
         for p, (i, _) in zip(positions, by_isin.values(), strict=True):
-            p["health"] = [asdict(o) for o in check(_facts(s, i, p, bench, today))]
+            observations = check(_facts(s, i, p, bench, today))
+            p["health"] = [asdict(o) for o in observations]
+            p["action"] = asdict(decide(observations, p["weight_pct"], priced))
 
     positions.sort(key=lambda p: (p["value"] is None, -(p["value"] or p["invested"])))
     return {"owner": owner, "owners": owners, "totals": totals(positions), "positions": positions}

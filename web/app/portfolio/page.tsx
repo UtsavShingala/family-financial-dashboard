@@ -4,8 +4,9 @@ import Link from "next/link";
 import { useState } from "react";
 import { LiquidityBadge } from "@/components/Badges";
 import { HoldingForm } from "@/components/HoldingForm";
+import { ActionBlock, ActionChip } from "@/components/ActionBlock";
 import { HealthList } from "@/components/HealthList";
-import { AlertTriangle, ArrowDownRight, ArrowUpRight, Minus } from "@/components/Icons";
+import { ArrowDownRight, ArrowUpRight, Minus } from "@/components/Icons";
 import { PerformancePanel } from "@/components/PerformancePanel";
 import { CardSkeletons, Empty, ErrorNote, Honesty } from "@/components/States";
 import { Card, Chip, PageHeader, SectionTitle, StatTile, controlClass, segmentBtn, segmentWrap } from "@/components/ui";
@@ -92,7 +93,6 @@ function PositionRow({
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<Lot | null>(null);
   const [confirming, setConfirming] = useState<number | null>(null);
-  const cautions = p.health.filter((o) => o.tone === "caution").length;
 
   async function remove(id: number) {
     await api(`/portfolio/holdings/${id}`, { method: "DELETE" }).catch(() => undefined);
@@ -113,16 +113,9 @@ function PositionRow({
             </span>
           </div>
           <div className="t-name truncate text-[0.8125rem]">{p.name}</div>
-          {cautions > 0 && (
-            <button
-              type="button"
-              onClick={() => setOpen(true)}
-              className="mt-1.5 inline-flex items-center gap-1 rounded-md bg-warn-wash px-2 py-0.5 text-xs font-semibold text-warn-ink"
-            >
-              <AlertTriangle className="h-3.5 w-3.5" />
-              {cautions} thing{cautions === 1 ? "" : "s"} to look at
-            </button>
-          )}
+          <button type="button" onClick={() => setOpen(true)} className="mt-1.5 block" title={p.action.why}>
+            <ActionChip action={p.action} />
+          </button>
         </div>
 
         <div className="min-w-0">
@@ -173,6 +166,7 @@ function PositionRow({
 
       {open && (
         <div className="space-y-3 border-t border-line bg-surface-2/60 px-5 py-5 sm:px-6">
+          <ActionBlock action={p.action} />
           <HealthList items={p.health} />
           <div className="t-overline pt-2">Your purchases</div>
           {p.lots.map((lot) =>

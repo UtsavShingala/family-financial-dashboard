@@ -1,0 +1,131 @@
+"""One suggested action per holding, from the health check's observations. Pure.
+
+A fixed ladder of written rules, read top to bottom; the first that matches gives the label and
+the next one that also matches is mentioned beside it. No score, no model, no probability: the
+same facts always give the same label, and the label always comes with the facts behind it.
+Fixed rules are also what makes it possible to test them against history later.
+
+"Review" means look at it and decide. Nothing here says buy or sell.
+"""
+
+from dataclasses import dataclass, field
+
+from financial_dashboard.portfolio.health import Observation
+
+# thresholds: judgement for now, to be checked against history
+TRIM_MIN_WEIGHT_PCT = 25.0
+TRIM_TIMES_EQUAL_SHARE = 2.0
+REVIEW_MIN_KINDS = 2
+
+WEIGHT_CODES = {"heavy_weight", "very_heavy_weight"}
+LIQUIDITY_CODES = {"sme", "illiquid"}
+WEAK_TREND_CODES = {"below_long_avg", "weak_both_avgs", "vs_short_avg"}
+
+# Several observations can describe one problem (three ways of saying "the trend is down"), so
+# warnings are counted by kind. One weak trend is one warning, however many lines report it.
+KIND = {
+    **dict.fromkeys(WEAK_TREND_CODES, "trend"),
+    "far_from_high": "fall from high",
+    "lags_index": "behind the market",
+    "big_loss": "loss on your price",
+}
+
+LABELS = {
+    "watch_results": "Watch for results",
+    "trim": "Consider trimming",
+    "review": "Review",
+    "hard_to_exit": "Hard to exit",
+    "hold": "Hold",
+}
+
+
+@dataclass(frozen=True)
+class Action:
+    code: str
+    label: str
+    why: str
+    reasons: list[str] = field(default_factory=list)
+    also: str | None = None
+
+
+def trim_threshold(n_positions: int) -> float:
+    """A stock is 'too big' relative to how many there are: 25%, or twice an equal share."""
+    equal_share = 100 / n_positions if n_positions else 100
+    return max(TRIM_MIN_WEIGHT_PCT, TRIM_TIMES_EQUAL_SHARE * equal_share)
+
+
+def _matches(obs: list[Observation], weight_pct: float | None, n_positions: int) -> list[Action]:
+    """Every rule that applies, in ladder order."""
+    by_code = {o.code: o for o in obs}
+    cautions = [o for o in obs if o.tone == "caution"]
+    # the stock's own condition: its weight and how it trades are separate questions
+    stock_cautions = [o for o in cautions if o.code not in WEIGHT_CODES | LIQUIDITY_CODES]
+    found: list[Action] = []
+
+    if "results_soon" in by_code:
+        found.append(
+            Action(
+                "watch_results",
+                LABELS["watch_results"],
+                "Results can change the picture in a day, so decide after them, not before.",
+                [by_code["results_soon"].text],
+            )
+        )
+
+    limit = trim_threshold(n_positions)
+    if weight_pct is not None and weight_pct >= limit and n_positions > 1:
+        found.append(
+            Action(
+                "trim",
+                LABELS["trim"],
+                f"It is {weight_pct:.0f}% of the portfolio, above the {limit:.0f}% line for "
+                f"{n_positions} stocks. This is about how much rides on one company, "
+                "not about the company being bad.",
+                [o.text for o in cautions if o.code in WEIGHT_CODES],
+            )
+        )
+
+    kinds = sorted({KIND.get(o.code, o.code) for o in stock_cautions})
+    if len(kinds) >= REVIEW_MIN_KINDS:
+        why = f"{len(kinds)} different warning signs at once: {', '.join(kinds)}."
+        found.append(
+            Action(
+                "review",
+                LABELS["review"],
+                why + " Look at why you hold it and whether that reason still stands.",
+                [o.text for o in stock_cautions],
+            )
+        )
+
+    liquidity = [o for o in cautions if o.code in LIQUIDITY_CODES]
+    if liquidity and stock_cautions:
+        found.append(
+            Action(
+                "hard_to_exit",
+                LABELS["hard_to_exit"],
+                "It has a warning sign and may be hard to sell quickly, so do not leave it late.",
+                [o.text for o in liquidity + stock_cautions],
+            )
+        )
+    return found
+
+
+def decide(obs: list[Observation], weight_pct: float | None, n_positions: int) -> Action:
+    found = _matches(obs, weight_pct, n_positions)
+    if not found:
+        # a single warning is shown, not hidden: "hold" must not read as "all clear" when it is not
+        warnings = [o.text for o in obs if o.tone == "caution"]
+        if warnings:
+            return Action(
+                "hold",
+                LABELS["hold"],
+                "One warning sign, which is not enough on its own. Keep an eye on it.",
+                warnings,
+            )
+        good = [o.text for o in obs if o.tone == "good"]
+        return Action(
+            "hold", LABELS["hold"], "Nothing here calls for attention right now.", good[:2]
+        )
+    first = found[0]
+    also = f"It would also be flagged: {found[1].label.lower()}." if len(found) > 1 else None
+    return Action(first.code, first.label, first.why, first.reasons, also)

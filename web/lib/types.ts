@@ -211,6 +211,15 @@ export interface Position {
   weight_pct: number | null;
   lots: Lot[];
   health: Observation[];
+  action: SuggestedAction;
+}
+
+export interface SuggestedAction {
+  code: "watch_results" | "trim" | "review" | "hard_to_exit" | "hold";
+  label: string;
+  why: string;
+  reasons: string[];
+  also: string | null;
 }
 
 export interface Observation {
