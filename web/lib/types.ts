@@ -185,6 +185,7 @@ export interface HomeResponse {
     corporate_actions: ResultsResponse["corporate_actions"];
   };
   market_top: FilingEvent[];
+  news_top: NewsStory[];
 }
 
 export interface SearchResult {
@@ -310,4 +311,27 @@ export interface StatusResponse {
     finished_at: string | null;
     message: string | null;
   }[];
+}
+
+export interface NewsStory {
+  title: string;
+  url: string;
+  source: string;
+  summary: string;
+  published_at: string;
+  topic: string;
+  official: boolean;
+  outlets: number;
+  also: { source: string; url: string; title: string }[];
+  symbol: string | null;
+  yours: boolean;
+}
+
+export interface NewsResponse {
+  hours: number;
+  topic: string | null;
+  topics: string[];
+  counts: Record<string, number>;
+  top: NewsStory[];
+  latest: NewsStory[];
 }

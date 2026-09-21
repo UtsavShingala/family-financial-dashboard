@@ -11,7 +11,7 @@ jobs:
   corporate_actions:  { job: corporate_actions,   cron: "5 20 * * *" }
   deals:              { job: deals,               cron: "10 20 * * *" }
   amfi:               { job: amfi,                cron: "30 23 * * *" }
-  rss:                { job: rss,                 cron: "15 * * * *" }
+  rss:                { job: rss,                 cron: "15,45 * * * *" }       # news every half hour
   reconcile_night:    { job: reconcile,           cron: "20 0 * * *" }            # closes out yesterday (late-night filings)
   reconcile_morning:  { job: reconcile,           cron: "30 6 * * *" }            # second pass before the market day
   outcomes:           { job: outcomes,            cron: "15 21 * * mon-fri" }       # forward returns, after prices land

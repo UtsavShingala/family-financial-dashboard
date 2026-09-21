@@ -1,12 +1,51 @@
-# RSS feeds used as context on stock pages. Never a trigger for anything.
+# News feeds: the headlines around the market (policy, economy, the world, commodities), plus the
+# company matches used on stock pages. Context for the family, never a trigger for anything.
+#
+# topic   the default topic for items from this feed; a headline's own words can override it
+#         (see read/news_feed.py). official: true feeds keep their topic and rank a little higher.
+# drop    a regex of headlines to skip at collection, for feeds that mix news with routine notices
+#
+# Checked live on 2026-09-22. Left out: Moneycontrol (its feeds stopped in April 2024, newer ones
+# answer 403), Business Standard "world" (no new item in three years), PIB (no longer serves RSS).
 sources:
-  - name: moneycontrol-business
-    url: https://www.moneycontrol.com/rss/business.xml
-  - name: moneycontrol-markets
-    url: https://www.moneycontrol.com/rss/marketreports.xml
+  - name: rbi
+    url: https://www.rbi.org.in/pressreleases_rss.xml
+    topic: Policy
+    official: true
+    # daily money-market operations and small co-operative banks: routine, not policy
+    drop: "auction|money market operations|results? of|cut-?off|dated securit|treasury bills?|floating rate bond|reserve money|weekly statistical|underwriting|state government securities|co-?operative|sahakari|nidhi|certificate of registration"
+  - name: sebi
+    url: https://www.sebi.gov.in/sebirss.xml
+    topic: Policy
+    official: true
+    drop: "remittance|defaulter|recovery|attachment|settlement order|adjudication|in the matter of|order against|notice of demand|exemption order|appeal no|rti|informal guidance"
+  - name: et-economy
+    url: https://economictimes.indiatimes.com/news/economy/rssfeeds/1373380680.cms
+    topic: Economy
+  - name: et-world
+    url: https://economictimes.indiatimes.com/news/international/rssfeeds/858478126.cms
+    topic: World
   - name: et-markets
     url: https://economictimes.indiatimes.com/markets/rssfeeds/1977021501.cms
+    topic: Markets
+  - name: business-standard-economy
+    url: https://www.business-standard.com/rss/economy-102.rss
+    topic: Economy
   - name: business-standard-markets
     url: https://www.business-standard.com/rss/markets-106.rss
+    topic: Markets
+  - name: livemint-economy
+    url: https://www.livemint.com/rss/economy
+    topic: Economy
+  - name: livemint-politics
+    url: https://www.livemint.com/rss/politics
+    topic: Policy
+  - name: livemint-news
+    url: https://www.livemint.com/rss/news
+    topic: World
   - name: livemint-markets
     url: https://www.livemint.com/rss/markets
+    topic: Markets
+  - name: businessline-economy
+    url: https://www.thehindubusinessline.com/economy/feeder/default.rss
+    topic: Economy

@@ -1,5 +1,6 @@
 """RSS news as context. Items are matched to companies by name; never used as a trigger."""
 
+import html
 import logging
 import re
 from datetime import UTC, datetime
@@ -17,6 +18,22 @@ _STRIP = re.compile(
     r"\b(limited|ltd\.?|india|industries|corporation|corp\.?|company|co\.?|the|&|and)\b|[^\w\s]"
 )
 _WS = re.compile(r"\s+")
+# not news: tips, lists, horoscopes and page furniture that some feeds mix in
+NOISE = re.compile(
+    r"quote of the day|horoscope|stocks? to buy|stock picks?|buy or sell|top gainers|top losers|"
+    r"stocks to watch|share price live|live updates?\b|in pics|photos?:|watch:|video:|podcast|"
+    r"webinar|crossword|quiz|^live\b",
+    re.I,
+)
+
+
+def clean_text(raw: str) -> str:
+    """Feed summaries carry HTML tags and entities; keep plain words only."""
+    return _WS.sub(" ", html.unescape(re.sub(r"<[^>]+>", " ", raw or ""))).strip()
+
+
+def is_noise(title: str, drop: str | None = None) -> bool:
+    return bool(NOISE.search(title) or (drop and re.search(drop, title, re.I)))
 
 
 def sources() -> list[dict]:
@@ -48,6 +65,9 @@ def fetch_all(day: datetime | None = None) -> list[dict]:
                 log.warning("rss %s failed: %s", src["name"], exc)
                 continue
             for e in parsed.entries:
+                title = clean_text(e.get("title") or "")
+                if not title or is_noise(title, src.get("drop")):
+                    continue
                 ts = None
                 for key in ("published_parsed", "updated_parsed"):
                     if getattr(e, key, None):
@@ -56,9 +76,9 @@ def fetch_all(day: datetime | None = None) -> list[dict]:
                 items.append(
                     {
                         "source": src["name"],
-                        "title": (e.get("title") or "").strip(),
+                        "title": title,
                         "url": e.get("link") or "",
-                        "summary": re.sub(r"<[^>]+>", "", e.get("summary") or "")[:500],
+                        "summary": clean_text(e.get("summary") or "")[:500],
                         "published_at": (ts or day).isoformat(),
                     }
                 )

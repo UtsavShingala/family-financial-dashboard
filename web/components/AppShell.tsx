@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { Activity, Briefcase, Calendar, FileText, HomeIcon, LogOut, Logo, PanelLeft, Search } from "@/components/Icons";
+import { Activity, Briefcase, Calendar, FileText, HomeIcon, LogOut, Logo, Newspaper, PanelLeft, Search } from "@/components/Icons";
 import { StatusBanner, StatusFooter, statusWords, useStatus } from "@/components/SiteStatus";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { api } from "@/lib/api";
@@ -30,13 +30,15 @@ const GROUPS: { title: string; items: Item[] }[] = [
   {
     title: "Research",
     items: [
+      { href: "/news", label: "News", short: "News", Icon: Newspaper, tab: true },
       { href: "/filings", label: "Filings", short: "Filings", Icon: FileText, tab: true },
       { href: "/results", label: "Calendar", short: "Calendar", Icon: Calendar, tab: true },
       { href: "/search", label: "Search", short: "Search", Icon: Search, railOnly: true },
     ],
   },
   { title: "Yours", items: [{ href: "/portfolio", label: "Portfolio", short: "Portfolio", Icon: Briefcase, tab: true }] },
-  { title: "System", items: [{ href: "/status", label: "Status", short: "Status", Icon: Activity, tab: true }] },
+  // on phones Status lives in the top bar, so the tab bar keeps five everyday pages
+  { title: "System", items: [{ href: "/status", label: "Status", short: "Status", Icon: Activity }] },
 ];
 
 const isActive = (pathname: string, href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
@@ -232,6 +234,9 @@ function PhoneTopBar() {
       <div className="ml-auto flex items-center">
         <Link href="/search" aria-label="Search a company" className={icon}>
           <Search className="h-5 w-5" />
+        </Link>
+        <Link href="/status" aria-label="Status of the data" className={icon}>
+          <Activity className="h-5 w-5" />
         </Link>
         <ThemeToggle className={icon} />
         {authRequired && (

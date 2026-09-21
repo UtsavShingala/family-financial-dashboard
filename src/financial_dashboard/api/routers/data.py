@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from financial_dashboard.api.auth import require_user
 from financial_dashboard.classify.stage1 import event_types
 from financial_dashboard.core.time import today_ist
-from financial_dashboard.read import calendar, events, health, home, search, stock
+from financial_dashboard.read import calendar, events, health, home, news_feed, search, stock
 
 router = APIRouter(prefix="/api", tags=["data"], dependencies=[Depends(require_user)])
 
@@ -16,6 +16,12 @@ router = APIRouter(prefix="/api", tags=["data"], dependencies=[Depends(require_u
 def home_page() -> dict:
     """Home: the portfolio at a glance, what needs a look, news and dates for held companies."""
     return home.home()
+
+
+@router.get("/news")
+def news(topic: str | None = None, hours: int = Query(48, ge=6, le=168)) -> dict:
+    """Headlines on policy, economy, world, commodities and markets, merged across outlets."""
+    return news_feed.feed(hours=hours, topic=topic or None)
 
 
 @router.get("/today")

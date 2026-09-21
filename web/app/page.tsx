@@ -5,6 +5,7 @@ import { ActionChip } from "@/components/ActionBlock";
 import { CompanyAvatar } from "@/components/CompanyAvatar";
 import { ChevronRight } from "@/components/Icons";
 import { NewsRow } from "@/components/NewsRow";
+import { NewsStoryRow } from "@/components/NewsStoryRow";
 import { CardSkeletons, ErrorNote, Honesty } from "@/components/States";
 import { Card, PageHeader, SectionTitle, StatTile } from "@/components/ui";
 import { useApi } from "@/components/useApi";
@@ -187,7 +188,22 @@ export default function HomePage() {
           </div>
 
           <section className="space-y-4">
-            <SectionTitle aside={<More href="/filings?range=7">All filings</More>}>Biggest news in the market</SectionTitle>
+            <SectionTitle aside={<More href="/news">All news</More>}>Top stories in India and the world</SectionTitle>
+            <Card className="overflow-hidden">
+              {data.news_top.length ? (
+                <ul className="divide-y divide-line">
+                  {data.news_top.map((s) => (
+                    <NewsStoryRow key={s.url} s={s} withSummary={false} />
+                  ))}
+                </ul>
+              ) : (
+                <Quiet>No stories in the last 24 hours.</Quiet>
+              )}
+            </Card>
+          </section>
+
+          <section className="space-y-4">
+            <SectionTitle aside={<More href="/filings?range=7">All filings</More>}>Biggest company filings</SectionTitle>
             <Card className="overflow-hidden">
               {data.market_top.length ? (
                 <ul className="divide-y divide-line">
