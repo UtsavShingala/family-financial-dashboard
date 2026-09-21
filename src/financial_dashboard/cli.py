@@ -216,6 +216,31 @@ def label_score() -> None:
         typer.echo(f"wrong announcement ids: {list(a.wrong_ids)}")
 
 
+# 8210 for the API and 3210 for the website: 8000 and 3000 belong to another project on this PC.
+# The website reads the same number from web/next.config.ts (API_URL).
+API_PORT = 8210
+
+
+@app.command()
+def serve(
+    port: int = typer.Option(API_PORT, help="port for the API"),
+    reload: bool = typer.Option(False, help="restart when the code changes (while developing)"),
+) -> None:
+    """Run the API. The website in web/ talks to it."""
+    from pathlib import Path
+
+    import uvicorn
+
+    src = Path(__file__).resolve().parents[1]
+    uvicorn.run(
+        "financial_dashboard.api.main:app",
+        host="127.0.0.1",
+        port=port,
+        reload=reload,
+        reload_dirs=[str(src)] if reload else None,
+    )
+
+
 @app.command()
 def scheduler() -> None:
     """Run every collector on its cadence (config/schedules.yaml). Blocks until Ctrl+C."""

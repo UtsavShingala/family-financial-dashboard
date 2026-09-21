@@ -35,7 +35,7 @@ export function ErrorNote({ message }: { message: string }) {
       <AlertTriangle className="mt-0.5 h-5 w-5 text-warn-ink" />
       <div>
         <p className="font-bold text-ink">This could not be loaded</p>
-        <p className="mt-1 text-sm text-ink-2">{message}. Check that the API is running on port 8000.</p>
+        <p className="mt-1 text-sm text-ink-2">{message}. Check that the API is running on port 8210.</p>
       </div>
     </div>
   );

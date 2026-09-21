@@ -28,10 +28,10 @@ uv run financial-dashboard outcomes                   # forward returns for scor
 uv run financial-dashboard label-sample               # 30-filing sheet to hand-check extraction
 uv run financial-dashboard label-score                # accuracy vs the filled sheet (target >= 85%)
 uv run financial-dashboard health                     # last run per job
-uv run uvicorn financial_dashboard.api.main:app --reload --port 8000   # http://127.0.0.1:8000/?day=2026-09-18
+uv run financial-dashboard serve --reload              # the API, on http://127.0.0.1:8210
 uv run pytest -q && uv run ruff check src tests
 ```
-Dashboard: `cd web && npm run dev` then http://localhost:3000 (it proxies `/api/*` to the API on port 8000; set
+Dashboard: `cd web && npm run dev` then http://localhost:3210 (it proxies `/api/*` to the API on port 8210; set
 `FAMILY_PASSWORD` in `.env` before exposing it beyond this PC).
 
 Back up the database: `.\scripts\backup_db.ps1` (restore with `restore_db.ps1`).

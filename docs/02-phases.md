@@ -85,7 +85,7 @@ Worth a look (week), stock page, Calendar, Search, Login. `tsc` and ESLint clean
 server errors. "Not traded yet" was wrong wording for BSE-only names and is now "no price data".
 Not done here: the Cloudflare Tunnel (needs your Cloudflare account) and a production `next build`.
 
-Run it: `uv run uvicorn financial_dashboard.api.main:app --port 8000` and, in `web/`, `npm run dev` -> http://localhost:3000
+Run it: `uv run financial-dashboard serve --reload` (API on 8210) and, in `web/`, `npm run dev` -> http://localhost:3210
 
 ## Phase 4 — the track record (weeks 5–6)
 `research/backfill` (365 per-day BSE sweeps, PDFs for stage-1 passes, 12 months of EOD files, Nifty 500)
@@ -152,7 +152,8 @@ in-hours flag agrees on all 3,773 filings); and `announcement.revision_of` can p
 a second pass (425 of 425 survived). Postgres enforced a length SQLite never did: AMFI option names reach 84
 characters against a declared 40, fixed by migration `b17cf8ab7402` and a guard in the collector.
 `.env` now holds the Postgres URL; emptying `DATABASE_URL` falls back to the SQLite file, which is kept as it was
-at the moment of the switch. Backups: `scriptsackup_db.ps1` (pg_dump, keeps 14) and `scriptsestore_db.ps1`.
+at the moment of the switch. Backups: `scriptsackup_db.ps1` (pg_dump, keeps 14) and `scripts
+estore_db.ps1`.
 
 ## Machine health — read before any heavy job
 On 2026-09-20 this laptop (HP 15s-fr5xxx, BIOS F.19 of 2023-07) blue-screened four times: 0x3B, 0x7E, 0x13A, 0x50 —
