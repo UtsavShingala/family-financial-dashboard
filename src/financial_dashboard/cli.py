@@ -173,6 +173,19 @@ def backfill_prices(
 
 
 @app.command()
+def doctor() -> None:
+    """Check that the data can be trusted: fresh, complete, no copied days, backed up."""
+    from financial_dashboard.measure.doctor import run_checks, summary
+
+    result = summary(run_checks())
+    for f in result["findings"]:
+        typer.echo(f"  [{f['status']:<4}] {f['title']}: {f['detail']}")
+    typer.echo(f"overall: {result['status']}")
+    if result["status"] == "fail":
+        raise typer.Exit(1)
+
+
+@app.command()
 def backup() -> None:
     """Dump the database to data/backup (and to BACKUP_COPY_DIR when set)."""
     from financial_dashboard.jobs.backup import run

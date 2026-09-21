@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from financial_dashboard.api.auth import require_user
 from financial_dashboard.classify.stage1 import event_types
 from financial_dashboard.core.time import today_ist
-from financial_dashboard.read import calendar, events, search, stock
+from financial_dashboard.read import calendar, events, health, search, stock
 
 router = APIRouter(prefix="/api", tags=["data"], dependencies=[Depends(require_user)])
 
@@ -57,6 +57,12 @@ def results(days: int = Query(14, ge=1, le=60), results_only: bool = False) -> d
 @router.get("/search")
 def search_instruments(q: str = Query("", max_length=60)) -> dict:
     return {"q": q, "results": search.search(q)}
+
+
+@router.get("/status")
+def status() -> dict:
+    """Can the data be trusted right now? Data checks and the last run of every job."""
+    return health.status()
 
 
 @router.get("/event-types")

@@ -16,3 +16,4 @@ jobs:
   reconcile_morning:  { job: reconcile,           cron: "30 6 * * *" }            # second pass before the market day
   outcomes:           { job: outcomes,            cron: "15 21 * * mon-fri" }       # forward returns, after prices land
   backup:             { job: backup,              cron: "40 21 * * *" }             # nightly dump, after the day's data is in
+  doctor:             { job: doctor,              cron: "50 21 * * *" }             # data checks; a failed check fails the job

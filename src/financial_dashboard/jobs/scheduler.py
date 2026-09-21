@@ -13,7 +13,7 @@ from financial_dashboard.core.settings import settings
 from financial_dashboard.core.time import IST, now_ist
 from financial_dashboard.jobs import backup, collect, pipeline, reconcile
 from financial_dashboard.jobs.runner import run_job
-from financial_dashboard.measure import outcomes
+from financial_dashboard.measure import doctor, outcomes
 
 log = logging.getLogger(__name__)
 
@@ -22,6 +22,7 @@ JOBS: dict[str, Callable[[], object]] = {
     "reconcile": reconcile.run,
     "outcomes": outcomes.compute,
     "backup": backup.run,
+    "doctor": doctor.run,
     "instruments": collect.collect_instruments,
     "eod": collect.collect_eod,
     "holidays": collect.collect_holidays,
