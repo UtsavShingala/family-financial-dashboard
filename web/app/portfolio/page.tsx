@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { LiquidityBadge } from "@/components/Badges";
+import { CompanyAvatar } from "@/components/CompanyAvatar";
 import { HoldingForm } from "@/components/HoldingForm";
 import { ActionBlock, ActionChip } from "@/components/ActionBlock";
 import { HealthList } from "@/components/HealthList";
@@ -103,7 +104,9 @@ function PositionRow({
   return (
     <li>
       <div className={`grid grid-cols-2 items-center gap-x-6 gap-y-3 px-5 py-3.5 sm:px-6 ${COLS}`}>
-        <div className="col-span-2 min-w-0 md:col-span-1">
+        <div className="col-span-2 flex min-w-0 items-start gap-3 md:col-span-1">
+          <CompanyAvatar name={p.name} symbol={p.symbol} />
+          <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
             <Link href={`/stock/${encodeURIComponent(p.symbol ?? p.isin)}`} className="t-symbol text-base hover:text-accent-ink">
               {p.symbol ?? p.isin}
@@ -116,6 +119,7 @@ function PositionRow({
           <button type="button" onClick={() => setOpen(true)} className="mt-1.5 block" title={p.action.why}>
             <ActionChip action={p.action} />
           </button>
+          </div>
         </div>
 
         <div className="min-w-0">

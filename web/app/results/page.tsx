@@ -51,10 +51,15 @@ function DayHeader({ date, daysAway, count }: { date: string; daysAway: number; 
   );
 }
 
-/** Pull the rupee amount out of "Dividend - Rs 65 Per Share" so it can be emphasised. */
+/**
+ * Pull the rupee amount out of NSE's wording so it can be emphasised and read the same way every
+ * time: "Dividend - Re 0.25 Per Share", "Dividend - Rs 2 Per Sh" -> label "Dividend", "₹0.25 per share".
+ */
 function splitAmount(subject: string): { label: string; amount: string | null } {
-  const m = subject.match(/^(.*?)[-–]\s*(R[se]\.?\s*[\d.,]+\s*(?:per share)?)\s*$/i);
-  return m ? { label: m[1].trim(), amount: m[2].replace(/\s+/g, " ").trim() } : { label: subject, amount: null };
+  const m = subject.match(/^(.*?)\s*[-–]\s*R[se]s?\.?\s*([\d,]+(?:\.\d+)?)\s*(?:\/-)?\s*(?:per\s*(?:equity\s*)?(?:share|sh)\.?)?\s*$/i);
+  if (!m) return { label: subject, amount: null };
+  const value = Number(m[2].replace(/,/g, ""));
+  return { label: m[1].trim() || "Dividend", amount: `₹${value.toLocaleString("en-IN", { maximumFractionDigits: 2 })} per share` };
 }
 
 export default function CalendarPage() {
@@ -137,12 +142,22 @@ export default function CalendarPage() {
                   {list.map((c) => {
                     const { label, amount } = splitAmount(c.subject);
                     return (
-                      <li key={`${c.symbol}-${c.subject}`} className="flex items-baseline gap-3 px-5 py-3">
-                        <Link href={`/stock/${encodeURIComponent(c.symbol)}`} className="text-base font-bold tracking-tight hover:text-accent-ink">
-                          {c.symbol}
-                        </Link>
-                        <span className="min-w-0 flex-1 truncate text-sm text-ink-2">{label}</span>
-                        {amount && <span className="shrink-0 text-base font-bold tabular-nums">{amount}</span>}
+                      <li key={`${c.symbol}-${c.subject}`} className="flex items-center gap-3 px-5 py-3">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex min-w-0 items-baseline gap-2">
+                            <Link
+                              href={`/stock/${encodeURIComponent(c.symbol)}`}
+                              className="shrink-0 text-[0.9375rem] font-bold tracking-tight hover:text-accent-ink"
+                            >
+                              {c.symbol}
+                            </Link>
+                            <span className="t-name min-w-0 truncate" title={c.name}>
+                              {c.name}
+                            </span>
+                          </div>
+                          <div className="t-meta">{label}</div>
+                        </div>
+                        {amount && <span className="shrink-0 text-[0.9375rem] font-bold tabular-nums">{amount}</span>}
                       </li>
                     );
                   })}

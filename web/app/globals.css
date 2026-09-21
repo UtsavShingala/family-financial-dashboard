@@ -135,10 +135,11 @@ html {
 
 /* One dial for overall size. Every size and space in the app is in rem, so this scales text,
    padding and gaps together. Laptops with Windows display scaling draw 16px large, so tablets
-   and up run at 14.5px; phones stay at 16px, where smaller text is harder to read. */
+   and up run at 14px (asked for twice: 16px and then 14.5px both read too large on a 1080p
+   laptop at 125% Windows scaling); phones stay at 16px, where smaller text is harder to read. */
 @media (min-width: 640px) {
   html {
-    font-size: 90.625%;
+    font-size: 87.5%;
   }
 }
 
@@ -157,25 +158,26 @@ body {
   the same on every page. Each step differs from its neighbours in at least two of size, weight
   and colour, which is what makes a level readable as a level.
 
-    display   page title              34px  750   ink
-    lede      line under the title    16px  400   ink-2
-    overline  section / field labels  11.5px 650  ink-3, caps, tracked
-    symbol    ticker on a card        19px  750   ink
-    name      company name            15px  450   ink-2
-    body      what happened           16px  450   ink      (lead-in value 700)
-    meta      time, size, captions    13px  450   ink-3
-    figure    numbers that lead       xl 44 / lg 30 / md 22, 750, tight tracking
+    sizes at the 14px desktop root:
+    display   page title              21-24px  700  ink
+    lede      line under the title    13px     400  ink-2
+    overline  section / field labels  10px     650  ink-3, caps, tracked
+    symbol    ticker on a card        15px     700  ink
+    name      company name            12px     450  ink-2
+    body      what happened           13px     450  ink
+    meta      time, size, captions    11.5px   450  ink-3
+    figure    numbers that lead       xl 23-26 / lg 19 / md 16, 700, tight tracking
 */
 @layer components {
   .t-display {
-    font-size: clamp(1.625rem, 1.3rem + 1vw, 1.875rem);
-    font-weight: 750;
-    letter-spacing: -0.028em;
-    line-height: 1.1;
+    font-size: clamp(1.5rem, 1.25rem + 0.8vw, 1.75rem);
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    line-height: 1.15;
     color: var(--ink);
   }
   .t-lede {
-    font-size: 1rem;
+    font-size: 0.9375rem;
     line-height: 1.55;
     color: var(--ink-2);
   }
@@ -187,26 +189,26 @@ body {
     color: var(--ink-3);
   }
   .t-symbol {
-    font-size: 1.1875rem;
-    font-weight: 750;
-    letter-spacing: -0.015em;
+    font-size: 1.0625rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
     line-height: 1.2;
     color: var(--ink);
   }
   .t-name {
-    font-size: 0.9375rem;
+    font-size: 0.875rem;
     font-weight: 450;
     color: var(--ink-2);
   }
   .t-body {
-    font-size: 1rem;
+    font-size: 0.9375rem;
     font-weight: 450;
-    line-height: 1.65;
+    line-height: 1.6;
     color: var(--ink);
   }
   .t-body strong,
   .t-strong {
-    font-weight: 700;
+    font-weight: 650;
     color: var(--ink);
   }
   .t-meta {
@@ -218,22 +220,22 @@ body {
   .t-figure-xl,
   .t-figure-lg,
   .t-figure-md {
-    font-weight: 750;
+    font-weight: 700;
     line-height: 1;
     color: var(--ink);
     font-feature-settings: "tnum" 0; /* proportional figures: big numbers look loose in tabular */
   }
   .t-figure-xl {
-    font-size: clamp(2rem, 1.7rem + 1vw, 2.375rem);
-    letter-spacing: -0.035em;
-  }
-  .t-figure-lg {
-    font-size: 1.625rem;
+    font-size: clamp(1.625rem, 1.4rem + 0.8vw, 1.875rem);
     letter-spacing: -0.03em;
   }
+  .t-figure-lg {
+    font-size: 1.375rem;
+    letter-spacing: -0.025em;
+  }
   .t-figure-md {
-    font-size: 1.25rem;
-    letter-spacing: -0.02em;
+    font-size: 1.125rem;
+    letter-spacing: -0.015em;
   }
 }
 

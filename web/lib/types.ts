@@ -27,6 +27,8 @@ export interface Precedent {
 
 export interface FilingEvent {
   id: number;
+  /** The plain news sentence, and BSE's own words when they add something. */
+  news: { line: string; detail: string | null };
   event_type: string;
   category: string | null;
   subcategory: string | null;

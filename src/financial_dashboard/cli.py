@@ -258,7 +258,9 @@ API_PORT = 8210
 @app.command()
 def serve(
     port: int = typer.Option(API_PORT, help="port for the API"),
-    reload: bool = typer.Option(False, help="restart when the code changes (while developing)"),
+    # On Windows the reloader restarts the server with a Ctrl+C, which only arrives when the API
+    # runs in a console window. Started in the background, use no --reload and restart it instead.
+    reload: bool = typer.Option(False, help="restart when the code changes (run it in a terminal)"),
 ) -> None:
     """Run the API. The website in web/ talks to it."""
     from pathlib import Path

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { LiquidityBadge } from "@/components/Badges";
+import { CompanyAvatar } from "@/components/CompanyAvatar";
 import { ChevronRight, Search } from "@/components/Icons";
 import { Empty, ErrorNote, Loading } from "@/components/States";
 import { Card, PageHeader, controlClass } from "@/components/ui";
@@ -64,6 +65,7 @@ function Results() {
               href={`/stock/${encodeURIComponent(r.symbol ?? r.isin)}`}
               className="flex items-center gap-4 px-5 py-4 transition-colors hover:bg-surface-2"
             >
+              <CompanyAvatar name={r.name} symbol={r.symbol} />
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2.5">
                   <span className="t-symbol">{r.symbol ?? r.isin}</span>

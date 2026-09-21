@@ -13,6 +13,7 @@ from financial_dashboard.db.models import (
     Instrument,
 )
 from financial_dashboard.db.session import session
+from financial_dashboard.read.news import news_line
 from financial_dashboard.score.moved import MoveCalculator, to_ist
 from financial_dashboard.score.precedent import lookup as precedent_lookup
 
@@ -39,6 +40,19 @@ def event_dict(
     else:
         moved_reason = "awaiting_session"  # the first session after the filing has not closed yet
     pr = precedent_lookup(s, a.isin, a.event_type, a.filed_at) if a.event_type else None
+    ratio = sc.order_to_mcap if sc else None
+    news = news_line(
+        a.event_type,
+        (i.name if i else a.company_name) or "",
+        a.subcategory_norm,
+        a.headline,
+        # an amount goes into the sentence only if it was trusted enough to size the event
+        e.value_cr if e and ratio is not None else None,
+        ratio,
+        counterparty=e.counterparty if e else None,
+        summary=e.summary if e else None,
+        rating_action=e.rating_action if e else None,
+    )
     return {
         "id": a.id,
         "newsid": a.exchange_ann_id,
@@ -55,6 +69,7 @@ def event_dict(
         "filed_on": a.filed_on.isoformat(),
         "in_market_hours": a.in_market_hours,
         "headline": " ".join((a.headline or "").split()),
+        "news": news,
         "pdf_url": (PDF_BASES[0] + a.attachment) if a.attachment else None,
         "revision_of": a.revision_of,
         "summary": e.summary if e else None,

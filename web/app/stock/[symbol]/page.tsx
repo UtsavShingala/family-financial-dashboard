@@ -2,6 +2,7 @@
 
 import { use } from "react";
 import { LiquidityBadge } from "@/components/Badges";
+import { CompanyAvatar } from "@/components/CompanyAvatar";
 import { EventCard } from "@/components/EventCard";
 import { ArrowDownRight, ArrowUpRight, Calendar, FileText, Minus, Newspaper, Users } from "@/components/Icons";
 import { PriceChart } from "@/components/PriceChart";
@@ -59,18 +60,21 @@ export default function StockPageView({ params }: { params: Promise<{ symbol: st
     <div className="space-y-10">
       <Card as="header" className="overflow-hidden">
         <div className="flex flex-wrap items-start justify-between gap-6 p-5 sm:p-8">
-          <div className="min-w-0">
+          <div className="flex min-w-0 items-start gap-4">
+            <CompanyAvatar name={i.name} symbol={i.symbol} size="lg" />
+            <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-3">
               <h1 className="t-display break-all">{i.symbol}</h1>
               <LiquidityBadge isSme={i.is_sme} isIlliquid={i.is_illiquid} group={i.group} />
             </div>
-            <p className="mt-1.5 text-lg font-medium text-ink-2 sm:text-xl">{i.name}</p>
+            <p className="mt-1 text-base font-medium text-ink-2">{i.name}</p>
             <div className="mt-4 flex flex-wrap items-center gap-2">
               {i.cap_bucket && <Chip>{i.cap_bucket}</Chip>}
               {i.mcap_cr !== null && <Chip title="Value of the whole company">{crore(i.mcap_cr)}</Chip>}
               {i.group && <Chip title="BSE trading group">BSE group {i.group}</Chip>}
               {i.industry && <Chip>{i.industry}</Chip>}
               {i.status === "Suspended" && <Chip>Trading suspended</Chip>}
+            </div>
             </div>
           </div>
 
