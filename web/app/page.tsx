@@ -43,13 +43,26 @@ export default function HomePage() {
   const { data, error, loading } = useApi<HomeResponse>("/home");
   const t = data?.portfolio?.totals;
   const attention = data?.portfolio?.attention ?? [];
-  const coming = [
-    ...(data?.coming_up.meetings ?? []).map((m) => ({
-      key: `m-${m.symbol}-${m.meeting_date}`,
+  // NSE often sends two notices for one meeting (RAMASTEEL did on 22 Sept): one row per company
+  // per day, marked as a results day if either notice says so
+  const meetings = new Map<string, { symbol: string; date: string; days: number; results: boolean }>();
+  for (const m of data?.coming_up.meetings ?? []) {
+    const k = `${m.symbol}-${m.meeting_date}`;
+    const seen = meetings.get(k);
+    meetings.set(k, {
+      symbol: m.symbol,
       date: m.meeting_date,
       days: m.days_away,
+      results: (seen?.results ?? false) || m.is_results,
+    });
+  }
+  const coming = [
+    ...[...meetings.entries()].map(([k, m]) => ({
+      key: `m-${k}`,
+      date: m.date,
+      days: m.days,
       symbol: m.symbol,
-      what: m.is_results ? "Results day: the board meets to approve results" : "Board meeting",
+      what: m.results ? "Results day: the board meets to approve results" : "Board meeting",
     })),
     ...(data?.coming_up.corporate_actions ?? []).map((c) => {
       const { label, amount } = splitAmount(c.subject);
