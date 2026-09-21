@@ -7,9 +7,15 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from financial_dashboard.api.auth import require_user
 from financial_dashboard.classify.stage1 import event_types
 from financial_dashboard.core.time import today_ist
-from financial_dashboard.read import calendar, events, health, search, stock
+from financial_dashboard.read import calendar, events, health, home, search, stock
 
 router = APIRouter(prefix="/api", tags=["data"], dependencies=[Depends(require_user)])
+
+
+@router.get("/home")
+def home_page() -> dict:
+    """Home: the portfolio at a glance, what needs a look, news and dates for held companies."""
+    return home.home()
 
 
 @router.get("/today")

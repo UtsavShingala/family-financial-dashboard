@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { Activity, Briefcase, Calendar, FileText, LogOut, Logo, PanelLeft, Search, Star } from "@/components/Icons";
+import { Activity, Briefcase, Calendar, FileText, HomeIcon, LogOut, Logo, PanelLeft, Search } from "@/components/Icons";
 import { StatusBanner, StatusFooter, statusWords, useStatus } from "@/components/SiteStatus";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { api } from "@/lib/api";
@@ -26,11 +26,11 @@ interface Item {
 }
 
 const GROUPS: { title: string; items: Item[] }[] = [
+  { title: "Overview", items: [{ href: "/", label: "Home", short: "Home", Icon: HomeIcon, tab: true }] },
   {
     title: "Research",
     items: [
-      { href: "/", label: "Today", short: "Today", Icon: FileText, tab: true },
-      { href: "/week", label: "Worth a look", short: "Week", Icon: Star, tab: true },
+      { href: "/filings", label: "Filings", short: "Filings", Icon: FileText, tab: true },
       { href: "/results", label: "Calendar", short: "Calendar", Icon: Calendar, tab: true },
       { href: "/search", label: "Search", short: "Search", Icon: Search, railOnly: true },
     ],

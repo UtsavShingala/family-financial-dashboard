@@ -1,78 +1,209 @@
 "use client";
 
-import { useState } from "react";
-import { EventFilters } from "@/components/EventFilters";
-import { EventList } from "@/components/EventList";
-import { ChevronLeft, ChevronRight } from "@/components/Icons";
-import { controlClass, PageHeader } from "@/components/ui";
+import Link from "next/link";
+import { ActionChip } from "@/components/ActionBlock";
+import { CompanyAvatar } from "@/components/CompanyAvatar";
+import { ChevronRight } from "@/components/Icons";
+import { NewsRow } from "@/components/NewsRow";
+import { CardSkeletons, ErrorNote, Honesty } from "@/components/States";
+import { Card, PageHeader, SectionTitle, StatTile } from "@/components/ui";
 import { useApi } from "@/components/useApi";
-import { qs } from "@/lib/api";
-import { isoDay, longDate } from "@/lib/format";
-import type { EventsResponse } from "@/lib/types";
+import { inDays, longDate, pct, rupees, shortDate, signedRupees, splitAmount } from "@/lib/format";
+import type { HomeResponse } from "@/lib/types";
 
-function shift(day: string, by: number): string {
-  const d = new Date(`${day}T00:00:00`);
-  d.setDate(d.getDate() + by);
-  return isoDay(d);
+// Home answers "what do I need to know today?", starting from what the family holds: the
+// portfolio at a glance, the holdings that need a look, the week's filings from held companies,
+// what is coming up for them, and the market's biggest filings for context.
+
+function greeting(): string {
+  const h = new Date().getHours();
+  return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
 }
 
-const stepBtn =
-  "grid h-10 w-10 place-items-center rounded-lg border border-line bg-surface text-ink-2 transition-colors hover:border-line-strong hover:text-ink disabled:opacity-40";
+function tone(v: number | null | undefined): "up" | "down" | undefined {
+  if (v === null || v === undefined || Math.abs(v) < 0.005) return undefined;
+  return v > 0 ? "up" : "down";
+}
 
-export default function TodayPage() {
-  const today = isoDay(new Date());
-  const [day, setDay] = useState(today);
-  const [type, setType] = useState("");
-  const [mainboard, setMainboard] = useState(true);
-  const state = useApi<EventsResponse>(`/today${qs({ day, type, mainboard })}`);
+function More({ href, children }: { href: string; children: React.ReactNode }) {
+  return (
+    <Link href={href} className="inline-flex items-center gap-0.5 text-sm font-semibold text-accent-ink hover:underline">
+      {children}
+      <ChevronRight className="h-4 w-4" />
+    </Link>
+  );
+}
+
+function Quiet({ children }: { children: React.ReactNode }) {
+  return <p className="t-meta px-5 py-6">{children}</p>;
+}
+
+export default function HomePage() {
+  const { data, error, loading } = useApi<HomeResponse>("/home");
+  const t = data?.portfolio?.totals;
+  const attention = data?.portfolio?.attention ?? [];
+  const coming = [
+    ...(data?.coming_up.meetings ?? []).map((m) => ({
+      key: `m-${m.symbol}-${m.meeting_date}`,
+      date: m.meeting_date,
+      days: m.days_away,
+      symbol: m.symbol,
+      what: m.is_results ? "Results day: the board meets to approve results" : "Board meeting",
+    })),
+    ...(data?.coming_up.corporate_actions ?? []).map((c) => {
+      const { label, amount } = splitAmount(c.subject);
+      return {
+        key: `c-${c.symbol}-${c.ex_date}-${c.subject}`,
+        date: c.ex_date,
+        days: c.days_away,
+        symbol: c.symbol,
+        what: `${label}${amount ? ` of ${amount}` : ""}: ex-date, buy before it to receive it`,
+      };
+    }),
+  ].sort((a, b) => a.date.localeCompare(b.date));
 
   return (
     <div className="space-y-8">
       <PageHeader
-        title={day === today ? "Today" : longDate(day)}
-        subtitle={
-          day === today
-            ? `${longDate(day)} · what companies told the exchange, ranked by how much it matters to them`
-            : "What companies told the exchange that day, ranked by how much it matters to them"
-        }
-      >
-        <div className="flex items-center gap-2">
-          <button onClick={() => setDay(shift(day, -1))} className={stepBtn} aria-label="Previous day">
-            <ChevronLeft />
-          </button>
-          <input
-            type="date"
-            value={day}
-            max={today}
-            onChange={(e) => e.target.value && setDay(e.target.value)}
-            aria-label="Pick a day"
-            className={controlClass}
-          />
-          <button
-            onClick={() => setDay(shift(day, 1))}
-            disabled={day >= today}
-            className={stepBtn}
-            aria-label="Next day"
-          >
-            <ChevronRight />
-          </button>
-          {day !== today && (
-            <button
-              onClick={() => setDay(today)}
-              className="ml-1 h-10 rounded-lg px-3.5 text-[0.9375rem] font-semibold text-accent-ink hover:bg-accent-wash"
-            >
-              Today
-            </button>
-          )}
-        </div>
-      </PageHeader>
-
-      <EventFilters type={type} onType={setType} mainboard={mainboard} onMainboard={setMainboard} />
-
-      <EventList
-        state={state}
-        emptyText="No filings of this kind on this day. Try another day, another event type, or include all stocks."
+        title={greeting()}
+        subtitle={`${data ? `${longDate(data.today)} · ` : ""}what matters today for the family's stocks, and the biggest news in the market`}
       />
+
+      {error && <ErrorNote message={error} />}
+      {loading && <CardSkeletons count={2} />}
+
+      {data && (
+        <>
+          {t ? (
+            <Card className="grid grid-cols-2 lg:grid-cols-4 lg:divide-x lg:divide-line">
+              <div className="p-5 sm:px-6">
+                <StatTile label="Portfolio worth" value={rupees(t.value)} hint={`${t.positions} companies`} />
+              </div>
+              <div className="p-5 sm:px-6">
+                <StatTile
+                  label="Last session"
+                  value={signedRupees(t.day_change)}
+                  tone={tone(t.day_change)}
+                  hint={`${pct(t.day_change_pct, 2)} in one day`}
+                />
+              </div>
+              <div className="p-5 sm:px-6">
+                <StatTile label="Profit / loss" value={signedRupees(t.pnl)} tone={tone(t.pnl)} hint={`${pct(t.pnl_pct, 2)} on what you paid`} />
+              </div>
+              <div className="p-5 sm:px-6">
+                <StatTile
+                  label="Needs a look"
+                  value={attention.length}
+                  hint={attention.length ? attention.map((a) => a.symbol).join(", ") : "nothing flagged"}
+                />
+              </div>
+            </Card>
+          ) : (
+            <Card className="flex flex-wrap items-center justify-between gap-4 p-5 sm:p-6">
+              <p className="text-[0.9375rem] text-ink-2">
+                Add the family&apos;s stocks to see their news, results dates and dividends here first.
+              </p>
+              <More href="/portfolio">Add holdings</More>
+            </Card>
+          )}
+
+          <div className="grid gap-x-10 gap-y-8 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+            <section className="min-w-0 space-y-4">
+              <SectionTitle aside={<More href="/portfolio">Portfolio</More>}>News on your stocks · last 7 days</SectionTitle>
+              <Card className="overflow-hidden">
+                {data.my_news.length ? (
+                  <ul className="divide-y divide-line">
+                    {data.my_news.map((e) => (
+                      <NewsRow key={e.id} e={e} />
+                    ))}
+                  </ul>
+                ) : (
+                  <Quiet>
+                    {data.holds_anything
+                      ? "None of your companies filed anything that matters in the last 7 days."
+                      : "No holdings yet."}
+                  </Quiet>
+                )}
+              </Card>
+            </section>
+
+            <div className="min-w-0 space-y-8">
+              <section className="space-y-4">
+                <SectionTitle>Needs a look</SectionTitle>
+                <Card className="overflow-hidden">
+                  {attention.length ? (
+                    <ul className="divide-y divide-line">
+                      {attention.map((a) => (
+                        <li key={a.isin} className="flex gap-3 px-5 py-3.5">
+                          <CompanyAvatar name={a.name} symbol={a.symbol} size="sm" />
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <Link href={`/stock/${encodeURIComponent(a.symbol ?? a.isin)}`} className="text-sm font-bold hover:text-accent-ink">
+                                {a.symbol ?? a.name}
+                              </Link>
+                              <ActionChip action={a.action} />
+                            </div>
+                            <p className="mt-1 text-sm leading-relaxed text-ink-2">{a.action.why}</p>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <Quiet>{data.holds_anything ? "Every holding is a hold right now." : "No holdings yet."}</Quiet>
+                  )}
+                </Card>
+              </section>
+
+              <section className="space-y-4">
+                <SectionTitle aside={<More href="/results">Calendar</More>}>Coming up · next 14 days</SectionTitle>
+                <Card className="overflow-hidden">
+                  {coming.length ? (
+                    <ul className="divide-y divide-line">
+                      {coming.map((c) => (
+                        <li key={c.key} className="flex gap-4 px-5 py-3.5">
+                          <div className="w-16 shrink-0">
+                            <div className="text-sm font-bold">{shortDate(c.date)}</div>
+                            <div className="t-meta">{inDays(c.days)}</div>
+                          </div>
+                          <div className="min-w-0">
+                            <Link href={`/stock/${encodeURIComponent(c.symbol)}`} className="text-sm font-bold hover:text-accent-ink">
+                              {c.symbol}
+                            </Link>
+                            <p className="text-sm leading-relaxed text-ink-2">{c.what}</p>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <Quiet>
+                      {data.holds_anything
+                        ? "No results dates or dividends for your companies in the next 14 days."
+                        : "No holdings yet."}
+                    </Quiet>
+                  )}
+                </Card>
+              </section>
+            </div>
+          </div>
+
+          <section className="space-y-4">
+            <SectionTitle aside={<More href="/filings?range=7">All filings</More>}>Biggest news in the market</SectionTitle>
+            <Card className="overflow-hidden">
+              {data.market_top.length ? (
+                <ul className="divide-y divide-line">
+                  {data.market_top.map((e) => (
+                    <NewsRow key={e.id} e={e} />
+                  ))}
+                </ul>
+              ) : (
+                <Quiet>No material filings in the last few days.</Quiet>
+              )}
+            </Card>
+          </section>
+
+          <Honesty />
+        </>
+      )}
     </div>
   );
 }

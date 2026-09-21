@@ -172,6 +172,21 @@ export interface ResultsResponse {
   }[];
 }
 
+export interface HomeResponse {
+  today: string;
+  holds_anything: boolean;
+  portfolio: {
+    totals: PortfolioResponse["totals"];
+    attention: { isin: string; symbol: string | null; name: string; action: SuggestedAction }[];
+  } | null;
+  my_news: FilingEvent[];
+  coming_up: {
+    meetings: ResultsResponse["meetings"];
+    corporate_actions: ResultsResponse["corporate_actions"];
+  };
+  market_top: FilingEvent[];
+}
+
 export interface SearchResult {
   symbol: string | null;
   name: string;

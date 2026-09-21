@@ -128,3 +128,14 @@ export const TIER_LABEL: Record<string, string> = {
   UNKNOWN: "Size not known",
   NOT_MATERIAL: "Not a business event",
 };
+
+/**
+ * Pull the rupee amount out of NSE's wording so it can be emphasised and read the same way every
+ * time: "Dividend - Re 0.25 Per Share", "Dividend - Rs 2 Per Sh" -> label "Dividend", "₹0.25 per share".
+ */
+export function splitAmount(subject: string): { label: string; amount: string | null } {
+  const m = subject.match(/^(.*?)\s*[-–]\s*R[se]s?\.?\s*([\d,]+(?:\.\d+)?)\s*(?:\/-)?\s*(?:per\s*(?:equity\s*)?(?:share|sh)\.?)?\s*$/i);
+  if (!m) return { label: subject, amount: null };
+  const value = Number(m[2].replace(/,/g, ""));
+  return { label: m[1].trim() || "Dividend", amount: `₹${value.toLocaleString("en-IN", { maximumFractionDigits: 2 })} per share` };
+}

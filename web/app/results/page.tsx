@@ -6,7 +6,7 @@ import { CardSkeletons, Empty, ErrorNote } from "@/components/States";
 import { Card, Chip, PageHeader, SectionTitle, segmentBtn, segmentWrap } from "@/components/ui";
 import { useApi } from "@/components/useApi";
 import { qs } from "@/lib/api";
-import { crore, inDays, shortDate, weekday } from "@/lib/format";
+import { crore, inDays, shortDate, splitAmount, weekday } from "@/lib/format";
 import type { ResultsResponse } from "@/lib/types";
 
 type Meeting = ResultsResponse["meetings"][number];
@@ -49,17 +49,6 @@ function DayHeader({ date, daysAway, count }: { date: string; daysAway: number; 
       <span className="t-meta font-semibold tabular-nums">{count}</span>
     </div>
   );
-}
-
-/**
- * Pull the rupee amount out of NSE's wording so it can be emphasised and read the same way every
- * time: "Dividend - Re 0.25 Per Share", "Dividend - Rs 2 Per Sh" -> label "Dividend", "₹0.25 per share".
- */
-function splitAmount(subject: string): { label: string; amount: string | null } {
-  const m = subject.match(/^(.*?)\s*[-–]\s*R[se]s?\.?\s*([\d,]+(?:\.\d+)?)\s*(?:\/-)?\s*(?:per\s*(?:equity\s*)?(?:share|sh)\.?)?\s*$/i);
-  if (!m) return { label: subject, amount: null };
-  const value = Number(m[2].replace(/,/g, ""));
-  return { label: m[1].trim() || "Dividend", amount: `₹${value.toLocaleString("en-IN", { maximumFractionDigits: 2 })} per share` };
 }
 
 export default function CalendarPage() {

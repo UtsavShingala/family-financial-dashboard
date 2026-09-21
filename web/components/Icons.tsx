@@ -124,6 +124,12 @@ export const LogOut = (p: P) => (
     <path d="M9 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h3M15 8l4 4-4 4M19 12H9" />
   </Svg>
 );
+export const HomeIcon = (p: P) => (
+  <Svg {...p}>
+    <path d="m3.5 11 8.5-7 8.5 7" />
+    <path d="M5.5 9.5V20h13V9.5M10 20v-5.5h4V20" />
+  </Svg>
+);
 export const Star = (p: P) => (
   <Svg {...p}>
     <path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9Z" />

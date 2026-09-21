@@ -6,6 +6,10 @@ import type { NextConfig } from "next";
 const API_URL = process.env.API_URL ?? "http://127.0.0.1:8210";
 
 const nextConfig: NextConfig = {
+  // "Today" and "Worth a look" became one Filings page; old links and bookmarks still land right
+  async redirects() {
+    return [{ source: "/week", destination: "/filings?range=7", permanent: false }];
+  },
   async rewrites() {
     return [{ source: "/api/:path*", destination: `${API_URL}/api/:path*` }];
   },

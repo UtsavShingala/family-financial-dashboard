@@ -133,11 +133,15 @@ def events(
     include_revisions: bool = False,
     mainboard_only: bool = False,
     limit: int | None = None,
+    isins: set[str] | None = None,
 ) -> list[dict]:
-    """Stage-1 passes filed between `start` and `end` inclusive, most material first."""
+    """Stage-1 passes filed between `start` and `end` inclusive, most material first.
+    `isins` narrows the list to those companies (the family's holdings, on Home)."""
     q = _base_query().where(
         Announcement.filed_on.between(start, end), Announcement.event_type.is_not(None)
     )
+    if isins is not None:
+        q = q.where(Announcement.isin.in_(isins or {"-"}))
     if event_type:
         q = q.where(Announcement.event_type == event_type)
     if not include_revisions:

@@ -2,7 +2,7 @@
 
 from datetime import timedelta
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 
 from financial_dashboard.core.time import today_ist
 from financial_dashboard.db.models import BoardMeeting, CorporateAction, Instrument
@@ -16,16 +16,32 @@ def is_results_meeting(purpose: str | None, description: str | None) -> bool:
     return any(w in text for w in RESULT_WORDS)
 
 
-def upcoming(days: int = 14, results_only: bool = False) -> dict:
+def upcoming(
+    days: int = 14,
+    results_only: bool = False,
+    isins: set[str] | None = None,
+    symbols: set[str] | None = None,
+) -> dict:
+    """Board meetings and ex-dates in the next `days`. `isins` / `symbols` narrow it to some
+    companies (NSE lists a few rows without an ISIN, so both are matched)."""
     today = today_ist()
     until = today + timedelta(days=days)
+    only = isins is not None or symbols is not None
     with session() as s:
-        rows = s.execute(
+        mq = (
             select(BoardMeeting, Instrument)
             .outerjoin(Instrument, Instrument.isin == BoardMeeting.isin)
             .where(BoardMeeting.meeting_date.between(today, until))
             .order_by(BoardMeeting.meeting_date, Instrument.mcap_cr.desc().nulls_last())
-        ).all()
+        )
+        if only:
+            mq = mq.where(
+                or_(
+                    BoardMeeting.isin.in_(isins or {"-"}),
+                    BoardMeeting.symbol.in_(symbols or {"-"}),
+                )
+            )
+        rows = s.execute(mq).all()
         meetings = []
         for m, i in rows:
             results = is_results_meeting(m.purpose, m.description)
@@ -44,12 +60,20 @@ def upcoming(days: int = 14, results_only: bool = False) -> dict:
                     "is_results": results,
                 }
             )
-        actions = s.execute(
+        aq = (
             select(CorporateAction, Instrument)
             .outerjoin(Instrument, Instrument.isin == CorporateAction.isin)
             .where(CorporateAction.ex_date.between(today, until))
             .order_by(CorporateAction.ex_date, Instrument.mcap_cr.desc().nulls_last())
-        ).all()
+        )
+        if only:
+            aq = aq.where(
+                or_(
+                    CorporateAction.isin.in_(isins or {"-"}),
+                    CorporateAction.symbol.in_(symbols or {"-"}),
+                )
+            )
+        actions = s.execute(aq).all()
         return {
             "from": today.isoformat(),
             "to": until.isoformat(),
