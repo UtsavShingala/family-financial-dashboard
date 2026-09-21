@@ -1,0 +1,182 @@
+# How headlines are linked to sectors and to well-known market effects. Plain rules, no model.
+#
+# sectors  NSE's macro industries (the same names companies carry, from NSE's index list), each
+#          with the headline words that point at it. A headline can touch several.
+# signals  rules of thumb that traders and analysts widely use: "when crude rises, oil marketing
+#          companies usually suffer". A rule fires when its subject is in a headline together with
+#          a direction word right next to it ("crude eases", "rupee gains"). The effect listed for
+#          `up` is reversed for `down`. Groups name either an NSE industry (sector:) or a few
+#          well-known companies (symbols:) where the industry is too broad (oil marketing is not
+#          all of "Oil Gas & Consumable Fuels").
+#
+# These describe what usually happens, not a forecast. The page says so.
+
+whole_market: '\b(fiis?|fpis?|foreign (portfolio )?investors?|fed|federal reserve|rbi|repo|monetary policy|gdp|inflation|budget|rupee|sensex|nifty)\b'
+
+sectors:
+  Financial Services:
+    label: Banks & finance
+    words: '\b(banks?|banking|lenders?|nbfcs?|loans?|credit growth|deposits?|insur\w*|mutual funds?|amcs?|microfinance|housing finance|npas?|fintech|upi)\b'
+  Information Technology:
+    label: IT services
+    words: '\b(it services|software|h-?1b|outsourc\w*|tech services|infosys|tcs|wipro|hcltech|tech mahindra)\b'
+  Oil Gas & Consumable Fuels:
+    label: Oil & gas
+    words: '\b(crude|brent|opec|oil prices?|oil output|oil imports?|natural gas|lng|petrol|diesel|refin\w*|fuel prices?|coal)\b'
+  Metals & Mining:
+    label: Metals & mining
+    words: '\b(steel|aluminium|copper|zinc|iron ore|metals?|mining)\b'
+  Automobile and Auto Components:
+    label: Autos
+    words: '\b(autos?|cars?|vehicles?|evs?|electric vehicles?|two-wheelers?|tractors?|tyres?)\b'
+  Fast Moving Consumer Goods:
+    label: FMCG
+    words: '\b(fmcg|consumer goods|rural demand|food prices|edible oil|sugar|cigarettes?|liquor|alcohol|beverages?)\b'
+  Healthcare:
+    label: Healthcare & pharma
+    words: '\b(pharma\w*|drugs?|medicines?|hospitals?|healthcare|usfda|vaccines?|generics?)\b'
+  Power:
+    label: Power
+    words: '\b(electricity|power (demand|prices?|sector|generation|tariffs?|plants?|grid)|renewable energy|solar power|wind power|discoms?)\b'
+  Capital Goods:
+    label: Capital goods & defence
+    words: '\b(capex|defence|defense|order books?|railways?|engineering|manufacturing|pli|electronics|solar modules?)\b'
+  Construction:
+    label: Construction & infra
+    words: '\b(roads?|highways?|nhai|construction|infrastructure|metro rail|infra projects?)\b'
+  Construction Materials:
+    label: Cement
+    words: '\b(cement)\b'
+  Realty:
+    label: Real estate
+    words: '\b(real estate|housing sales|home sales|realty|housing demand|home loans?)\b'
+  Telecommunication:
+    label: Telecom
+    words: '\b(telecom|5g|spectrum|mobile tariffs?|telcos?)\b'
+  Chemicals:
+    label: Chemicals & fertilisers
+    words: '\b(chemicals?|agrochemicals?|fertili[sz]ers?)\b'
+  Consumer Durables:
+    label: Consumer durables
+    words: '\b(consumer durables|air conditioners?|appliances|white goods|jewellery)\b'
+  Textiles:
+    label: Textiles
+    words: '\b(textiles?|garments?|apparel|cotton|yarn)\b'
+  Consumer Services:
+    label: Retail, travel & hotels
+    words: '\b(retail|e-?commerce|quick commerce|hotels?|tourism|aviation|airlines?|restaurants?)\b'
+  Media Entertainment & Publication:
+    label: Media
+    words: '\b(media|ott|broadcast\w*|box office)\b'
+  Services:
+    label: Logistics & shipping
+    words: '\b(logistics|shipping|ports?|freight)\b'
+
+# shared direction words
+directions:
+  rise: &RISE '\b(rises?|rising|rose|jumps?|jumped|surges?|surged|climbs?|climbed|rall(y|ies|ied)|spikes?|spiked|soars?|soared|higher|gains?|gained|up|hits? (a )?(record|high))\b'
+  fall: &FALL '\b(falls?|fell|falling|drops?|dropped|slips?|slipped|eases?|eased|easing|declines?|declined|slumps?|slumped|lower|plunges?|plunged|below|cools?|cooled|tumbles?|tumbled|down|slides?|slid)\b'
+
+signals:
+  - id: crude
+    subject: '\b(crude|brent|oil prices?|oil)\b'
+    not: '\b(edible oil|palm oil|cooking oil|vegetable oil|mustard oil|oil india|oil marketing|oil and gas|oil & gas)\b'
+    up: *RISE
+    down: *FALL
+    name_up: Crude oil is rising
+    name_down: Crude oil is falling
+    why: Oil is a cost for fuel retailers (whose selling prices are held down), paint, tyre and airline companies; oil producers earn more when it rises.
+    up_effect:
+      hurts:
+        - {label: Oil marketing, symbols: [BPCL, HINDPETRO, IOC]}
+        - {label: Paints, symbols: [ASIANPAINT, BERGEPAINT, KANSAINER]}
+        - {label: Airlines, symbols: [INDIGO]}
+        - {label: Tyres, symbols: [MRF, APOLLOTYRE, CEATLTD]}
+      helps:
+        - {label: Oil producers, symbols: [ONGC, OIL]}
+
+  - id: rbi_rates
+    subject: '\b(repo|policy rate|interest rates?|rates?)\b'
+    require: '\b(rbi|reserve bank|mpc|repo)\b'
+    up: '\b(hikes?|hiked|raises?|raised|increases?|increased)\b'
+    down: '\b(cuts?|lowers?|lowered|reduces?|reduced)\b'
+    name_up: RBI is raising interest rates
+    name_down: RBI is cutting interest rates
+    why: Loan rates follow the RBI. Cheaper loans lift demand for homes and vehicles and help lenders grow; dearer loans do the opposite.
+    up_effect:
+      hurts:
+        - {label: Real estate, sector: Realty}
+        - {label: Autos, sector: Automobile and Auto Components}
+        - {label: Banks & finance, sector: Financial Services}
+
+  - id: fed
+    subject: '\b(fed|federal reserve|fomc)\b'
+    up: '\b(hikes?|hiked|raises?|raised|hawkish|tighten\w*)\b'
+    down: '\b(cuts?|lowers?|dovish|eas(e|es|ing))\b'
+    name_up: The US Fed leans towards higher rates
+    name_down: The US Fed leans towards lower rates
+    why: Higher US interest rates pull foreign money out of markets like India; lower rates bring it back.
+    up_effect:
+      whole_market: hurts
+
+  - id: rupee
+    subject: '\b(rupee)\b'
+    up: '\b(gains?|gained|rises?|rose|strengthens?|strengthened|appreciat\w*|recovers?|recovered|firms?|firmed|rall(y|ies|ied))\b'
+    down: '\b(falls?|fell|weakens?|weakened|slips?|slipped|drops?|dropped|declines?|declined|record low|all-time low|depreciat\w*|slides?|slid|tumbles?|tumbled)\b'
+    name_up: The rupee is strengthening
+    name_down: The rupee is weakening
+    why: IT and pharma companies earn in dollars, so a weaker rupee lifts their rupee income; fuel retailers pay for imported oil in dollars.
+    up_effect:
+      hurts:
+        - {label: IT services, sector: Information Technology}
+        - {label: Pharma, sector: Healthcare}
+      helps:
+        - {label: Oil marketing, symbols: [BPCL, HINDPETRO, IOC]}
+
+  - id: foreign_flows
+    subject: '\b(fiis?|fpis?|foreign (portfolio )?investors?|foreign funds?)\b'
+    up: '\b(buy\w*|bought|inflows?|invest\w*|pour\w*|net buyers?)\b'
+    down: '\b(sell\w*|sold|outflows?|pull\w* out|withdr\w*|dump\w*|net sellers?|exit\w*)\b'
+    name_up: Foreign investors are buying Indian stocks
+    name_down: Foreign investors are selling Indian stocks
+    why: Foreign funds are among the largest buyers and sellers of Indian shares; their flows move the whole market, large companies most.
+    up_effect:
+      whole_market: helps
+
+  - id: monsoon
+    subject: '\b(monsoon|rainfall|rains)\b'
+    up: '\b(above[- ]normal|surplus|excess|normal|good|bountiful|revives?|revived)\b'
+    down: '\b(deficien\w*|below[- ]normal|weak|delayed|deficit|poor|dry|erratic|fail\w*)\b'
+    name_up: The monsoon looks good
+    name_down: The monsoon looks weak
+    why: Most farming depends on the rains; a good monsoon lifts rural incomes and spending.
+    up_effect:
+      helps:
+        - {label: FMCG, sector: Fast Moving Consumer Goods}
+        - {label: Tractors and two-wheelers, sector: Automobile and Auto Components}
+        - {label: Fertilisers, sector: Chemicals}
+
+  - id: metals
+    subject: '\b(steel|aluminium|copper|zinc|metals?)\b'
+    up: *RISE
+    down: *FALL
+    name_up: Metal prices are rising
+    name_down: Metal prices are falling
+    why: Metal makers earn more when prices rise; carmakers and builders pay more for steel.
+    up_effect:
+      helps:
+        - {label: Metals & mining, sector: Metals & Mining}
+      hurts:
+        - {label: Autos, sector: Automobile and Auto Components}
+
+  - id: gold
+    subject: '\b(gold)\b'
+    not: '\b(gold loans?|goldman)\b'
+    up: *RISE
+    down: *FALL
+    name_up: Gold is rising
+    name_down: Gold is falling
+    why: Gold-loan companies lend against gold, so a higher gold price makes their loans safer and larger.
+    up_effect:
+      helps:
+        - {label: Gold loans, symbols: [MUTHOOTFIN, MANAPPURAM]}

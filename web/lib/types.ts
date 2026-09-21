@@ -325,13 +325,44 @@ export interface NewsStory {
   also: { source: string; url: string; title: string }[];
   symbol: string | null;
   yours: boolean;
+  sectors: string[];
+  whole_market: boolean;
+  held_in_sectors: string[];
+  signals: { id: string; direction: "up" | "down"; name: string; possible: boolean }[];
+}
+
+export interface SignalGroup {
+  label: string;
+  symbols: string[];
+  sector: string | null;
+  held: string[];
+}
+
+export interface NewsSignal {
+  id: string;
+  direction: "up" | "down";
+  name: string;
+  why: string;
+  helps: SignalGroup[];
+  hurts: SignalGroup[];
+  whole_market: "helps" | "hurts" | null;
+  held_helped: string[];
+  held_hurt: string[];
+  headlines: number;
+  mixed: boolean;
+  possible: boolean;
+  story: { title: string; url: string; source: string; published_at: string; outlets: number };
 }
 
 export interface NewsResponse {
   hours: number;
   topic: string | null;
+  sector: string | null;
   topics: string[];
   counts: Record<string, number>;
+  sectors: { id: string; label: string; count: number }[];
+  signals: NewsSignal[];
   top: NewsStory[];
   latest: NewsStory[];
+  sources: { name: string; topic: string | null; official: boolean }[];
 }

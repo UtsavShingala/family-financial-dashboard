@@ -19,9 +19,13 @@ def home_page() -> dict:
 
 
 @router.get("/news")
-def news(topic: str | None = None, hours: int = Query(48, ge=6, le=168)) -> dict:
-    """Headlines on policy, economy, world, commodities and markets, merged across outlets."""
-    return news_feed.feed(hours=hours, topic=topic or None)
+def news(
+    topic: str | None = None,
+    sector: str | None = None,
+    hours: int = Query(48, ge=6, le=168),
+) -> dict:
+    """Headlines merged across outlets, the sectors they touch, and the market signals in them."""
+    return news_feed.feed(hours=hours, topic=topic or None, sector=sector or None)
 
 
 @router.get("/today")

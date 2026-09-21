@@ -25,6 +25,7 @@ sources:
   - name: et-world
     url: https://economictimes.indiatimes.com/news/international/rssfeeds/858478126.cms
     topic: World
+    strict: true  # mixes in features and lifestyle; a headline must touch the market
   - name: et-markets
     url: https://economictimes.indiatimes.com/markets/rssfeeds/1977021501.cms
     topic: Markets
@@ -43,9 +44,11 @@ sources:
   - name: livemint-news
     url: https://www.livemint.com/rss/news
     topic: World
+    strict: true
   - name: livemint-markets
     url: https://www.livemint.com/rss/markets
     topic: Markets
+    drop: "\\bTSX\\b|canada|canadian|brazil|mexic|toronto|european shares|stoxx"
   - name: businessline-economy
     url: https://www.thehindubusinessline.com/economy/feeder/default.rss
     topic: Economy

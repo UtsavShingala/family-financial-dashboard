@@ -22,7 +22,7 @@ _WS = re.compile(r"\s+")
 NOISE = re.compile(
     r"quote of the day|horoscope|stocks? to buy|stock picks?|buy or sell|top gainers|top losers|"
     r"stocks to watch|share price live|live updates?\b|in pics|photos?:|watch:|video:|podcast|"
-    r"webinar|crossword|quiz|^live\b",
+    r"webinar|crossword|quiz|^live\b|^in (19|20)\d\d,",
     re.I,
 )
 
