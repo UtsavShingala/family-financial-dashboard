@@ -4,11 +4,11 @@ import logging
 from datetime import date, datetime, timedelta
 
 import polars as pl
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from financial_dashboard.collect.amfi import nav as amfi_nav
 from financial_dashboard.collect.news import rss
-from financial_dashboard.collect.nse import eod, events, holidays
+from financial_dashboard.collect.nse import eod, events, holidays, industry
 from financial_dashboard.collect.yf import bars as yf_bars
 from financial_dashboard.core.time import IST, today_ist
 from financial_dashboard.db.models import (
@@ -76,6 +76,19 @@ def collect_eod(day: date | None = None) -> dict:
     with session() as s:
         n = upsert(s, DailyBar, rows, ["symbol", "date"])
     return {"upserted": n, "date": day.isoformat()}
+
+
+def collect_industries() -> dict:
+    """Industry per company from NSE's index list; companies not on it are left as they are."""
+    by_isin = industry.fetch()
+    with session() as s:
+        known = set(s.scalars(select(Instrument.isin).where(Instrument.isin.in_(by_isin))))
+        rows = [{"isin": i, "industry": ind[:120]} for i, ind in by_isin.items() if i in known]
+        # an UPDATE by primary key, not an upsert: an INSERT ... ON CONFLICT would demand every
+        # required column (name, ...) even though each of these rows already exists
+        if rows:
+            s.execute(update(Instrument), rows)
+    return {"upserted": len(rows), "listed": len(by_isin)}
 
 
 def collect_board_meetings(day: date | None = None) -> dict:

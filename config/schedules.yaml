@@ -4,6 +4,7 @@ jobs:
   bse_sweep_offhours: { job: bse_sweep,           cron: "*/5 0-8,16-23 * * mon-fri" } # every 5 min otherwise (70% of filings)
   bse_sweep_weekend:  { job: bse_sweep,           cron: "*/5 * * * sat,sun" }         # weekends: filings still arrive
   instruments:        { job: instruments,         cron: "30 8 * * mon-fri" }
+  industries:         { job: industries,          cron: "40 8 * * mon" }            # NSE industry per company, weekly
   nse_eod:            { job: eod,                 cron: "30 19 * * mon-fri" }
   nse_eod_retry:      { job: eod,                 cron: "0 21 * * mon-fri" }
   holidays:           { job: holidays,            cron: "0 7 1 * *" }

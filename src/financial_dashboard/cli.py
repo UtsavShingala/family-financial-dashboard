@@ -12,6 +12,7 @@ app.add_typer(db_app, name="db")
 
 COLLECTORS = (
     "instruments",
+    "industries",
     "eod",
     "holidays",
     "board_meetings",
@@ -134,7 +135,7 @@ def collect(
         fn = getattr(jobs, f"collect_{name}")
         if name == "holidays":
             result = run_job(name, fn, _day(day).year)
-        elif name == "rss":
+        elif name in ("rss", "industries"):
             result = run_job(name, fn)
         else:
             result = run_job(name, fn, _day(day))

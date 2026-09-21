@@ -58,3 +58,18 @@ def test_news_name_matching():
     assert out[0]["matched_isin"] == "INE1" and out[0]["matched_by"] == "name"
     assert out[1]["matched_isin"] == "INE2"
     assert out[2]["matched_isin"] is None
+
+
+def test_nse_industry_list_maps_isin_to_industry_and_rejects_a_changed_layout():
+    import pytest
+
+    from financial_dashboard.collect.nse.industry import parse
+
+    good = (
+        "﻿Company Name,Industry,Symbol,Series,ISIN Code\n"
+        "Waaree Energies Ltd.,Capital Goods,WAAREEENER,EQ,INE377N01017\n"
+        "Blank Industry Ltd.,,BLANK,EQ,INE000000001\n"
+    ).encode()
+    assert parse(good) == {"INE377N01017": "Capital Goods"}
+    with pytest.raises(ValueError):
+        parse(b"Name,Sector\nX,Y\n")

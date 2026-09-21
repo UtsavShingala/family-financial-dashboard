@@ -41,7 +41,8 @@ def build_rows(
                 "bse_group": sc.group or None,
                 "is_sme": sc.is_sme,
                 "is_illiquid": sc.is_illiquid or is_dvr,
-                "industry": sc.industry,
+                # no "industry": BSE sends that column empty, and writing it here would wipe the
+                # industries that collect_industries fills from NSE
                 "mcap_cr": None if is_dvr else sc.mcap_cr,
                 "mcap_as_of": day,
             },

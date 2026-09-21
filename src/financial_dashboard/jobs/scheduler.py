@@ -25,6 +25,7 @@ JOBS: dict[str, Callable[[], object]] = {
     "doctor": doctor.run,
     "tidy": tidy.run,
     "instruments": collect.collect_instruments,
+    "industries": collect.collect_industries,
     "eod": collect.collect_eod,
     "holidays": collect.collect_holidays,
     "board_meetings": collect.collect_board_meetings,
