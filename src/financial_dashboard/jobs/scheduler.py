@@ -11,7 +11,7 @@ from apscheduler.triggers.date import DateTrigger
 
 from financial_dashboard.core.settings import settings
 from financial_dashboard.core.time import IST, now_ist
-from financial_dashboard.jobs import backup, collect, pipeline, reconcile
+from financial_dashboard.jobs import backup, collect, pipeline, reconcile, tidy
 from financial_dashboard.jobs.runner import run_job
 from financial_dashboard.measure import doctor, outcomes
 
@@ -23,6 +23,7 @@ JOBS: dict[str, Callable[[], object]] = {
     "outcomes": outcomes.compute,
     "backup": backup.run,
     "doctor": doctor.run,
+    "tidy": tidy.run,
     "instruments": collect.collect_instruments,
     "eod": collect.collect_eod,
     "holidays": collect.collect_holidays,

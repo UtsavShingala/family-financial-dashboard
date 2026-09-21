@@ -54,10 +54,6 @@ class Settings(BaseSettings):
         return self.data_dir / "raw"
 
     @property
-    def pdf_dir(self) -> Path:
-        return self.data_dir / "pdf"
-
-    @property
     def out_dir(self) -> Path:
         return self.data_dir / "out"
 
@@ -70,7 +66,7 @@ def get_settings() -> Settings:
         s.data_dir = (_REPO_ROOT / s.data_dir).resolve()
     if not s.config_dir.is_absolute():
         s.config_dir = (_REPO_ROOT / s.config_dir).resolve()
-    for d in (s.raw_dir, s.pdf_dir, s.out_dir):
+    for d in (s.raw_dir, s.out_dir):
         d.mkdir(parents=True, exist_ok=True)
     return s
 

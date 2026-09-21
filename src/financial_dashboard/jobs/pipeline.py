@@ -108,9 +108,8 @@ def process_day(day: date, refresh: bool = False, reextract: bool = False) -> di
                 if event_config(a.event_type).extract:
                     body = ""
                     if a.attachment:
-                        pdf = announcements.fetch_pdf(a.attachment, a.exchange_ann_id, day, client)
+                        pdf = announcements.fetch_pdf(a.attachment, client)
                         if pdf:
-                            a.pdf_path = str(pdf)
                             body, a.pdf_scanned = pdf_text(pdf)
                     r = extract_event(
                         a.event_type,

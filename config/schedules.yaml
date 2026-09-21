@@ -17,3 +17,4 @@ jobs:
   outcomes:           { job: outcomes,            cron: "15 21 * * mon-fri" }       # forward returns, after prices land
   backup:             { job: backup,              cron: "40 21 * * *" }             # nightly dump, after the day's data is in
   doctor:             { job: doctor,              cron: "50 21 * * *" }             # data checks; a failed check fails the job
+  tidy:               { job: tidy,                cron: "10 3 * * *" }              # delete week-old temp files, trim the job log

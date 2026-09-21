@@ -186,6 +186,15 @@ def doctor() -> None:
 
 
 @app.command()
+def tidy() -> None:
+    """Delete week-old temporary files and old job records. The database keeps the information."""
+    from financial_dashboard.jobs.runner import run_job
+    from financial_dashboard.jobs.tidy import run
+
+    typer.echo(run_job("tidy", run))
+
+
+@app.command()
 def backup() -> None:
     """Dump the database to data/backup (and to BACKUP_COPY_DIR when set)."""
     from financial_dashboard.jobs.backup import run

@@ -1,4 +1,4 @@
-"""BSE corporate announcements: sweep one day page by page, keep raw JSON, fetch PDFs on request.
+"""BSE corporate announcements: sweep one day page by page, keep raw JSON, read PDFs in memory.
 
 Facts this relies on (verified 2026-09-20, see docs/00-research-findings.md):
 - unfiltered queries (strCat=-1) work one day at a time only
@@ -109,15 +109,12 @@ def load_day(day: date) -> list[dict]:
     return sweep_day(day)
 
 
-def pdf_path(newsid: str, day: date) -> Path:
-    return settings.pdf_dir / f"{day:%Y}" / f"{day:%m}" / f"{newsid}.pdf"
+def fetch_pdf(attachment: str, client: Client | None = None) -> bytes | None:
+    """One filing PDF as bytes, trying the live path then the archive path.
 
-
-def fetch_pdf(attachment: str, newsid: str, day: date, client: Client | None = None) -> Path | None:
-    """Download one filing PDF, trying the live path then the archive path. Idempotent."""
-    target = pdf_path(newsid, day)
-    if target.exists() and target.stat().st_size > 0:
-        return target
+    Never written to disk: the dashboard keeps the facts read out of a filing, not the document,
+    and "Read the filing" links to BSE's own copy. A filing read again later is downloaded again.
+    """
     own = client is None
     client = client or Client(referer=REFERER)
     try:
@@ -125,8 +122,7 @@ def fetch_pdf(attachment: str, newsid: str, day: date, client: Client | None = N
             resp = client.get(base + attachment)
             ctype = resp.headers.get("content-type", "")
             if resp.status_code == 200 and "pdf" in ctype:
-                save_raw(target, resp.content)
-                return target
+                return resp.content
         log.warning("pdf not found: %s", attachment)
         return None
     finally:

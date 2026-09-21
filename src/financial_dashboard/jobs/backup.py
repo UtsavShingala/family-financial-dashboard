@@ -17,7 +17,7 @@ from financial_dashboard.db.session import database_url
 
 log = logging.getLogger(__name__)
 
-KEEP = 14
+KEEP = 7  # a week of nightly dumps
 MIN_BYTES = 1_000_000  # the real database dumps to ~16 MB; under 1 MB means something is wrong
 PG_ROOT = Path(r"C:\Program Files\PostgreSQL")
 
