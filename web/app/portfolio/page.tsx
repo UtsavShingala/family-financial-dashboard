@@ -237,7 +237,8 @@ export default function PortfolioPage() {
   const [version, setVersion] = useState(0);
   const { data, error, loading, stale } = useApi<PortfolioResponse>(`/portfolio${qs({ owner, v: version })}`);
   const reload = () => setVersion((v) => v + 1);
-  const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({ key: "value", desc: true });
+  // opens A to Z by company, so a stock is always found in the same place
+  const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({ key: "company", desc: false });
   const sortBy = (key: SortKey) =>
     setSort((cur) =>
       cur.key === key ? { key, desc: !cur.desc } : { key, desc: SORTS.find((c) => c.key === key)!.firstDesc },
