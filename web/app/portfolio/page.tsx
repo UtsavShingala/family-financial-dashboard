@@ -14,7 +14,7 @@ import { Card, Chip, PageHeader, SectionTitle, StatTile, controlClass, segmentBt
 import { useApi } from "@/components/useApi";
 import { api, qs } from "@/lib/api";
 import { pct, price, rupees, shortDate, signedRupees } from "@/lib/format";
-import type { Lot, PortfolioResponse, Position } from "@/lib/types";
+import type { Lot, PortfolioResponse, Position, SuggestedAction } from "@/lib/types";
 
 function tone(v: number | null | undefined): "up" | "down" | undefined {
   if (v === null || v === undefined || Math.abs(v) < 0.005) return undefined;
@@ -39,7 +39,23 @@ function Gain({ amount, percent, big = false }: { amount: number | null; percent
   );
 }
 
-type SortKey = "company" | "shares" | "avg" | "price" | "today" | "value" | "pnl" | "pnlPct";
+type SortKey = "company" | "shares" | "avg" | "price" | "today" | "value" | "pnl" | "pnlPct" | "status";
+
+// most urgent first when the Status column is sorted
+const ACTION_RANK: Record<SuggestedAction["code"], number> = {
+  trim: 0,
+  review: 1,
+  watch_results: 2,
+  hard_to_exit: 3,
+  hold: 4,
+};
+
+/** One short line under the status chip; the full reasoning is in Details. */
+function shortWhy(a: SuggestedAction): string {
+  if (a.code === "review") return a.why.split(":")[1]?.split(".")[0]?.trim() ?? "";
+  if (a.code === "hold") return a.why.startsWith("One warning") ? `1 warning: ${a.reasons[0] ?? ""}` : "";
+  return a.reasons[0] ?? "";
+}
 
 interface SortDef {
   key: SortKey;
@@ -66,6 +82,7 @@ const SORT_COLUMNS: SortDef[][] = [
     { key: "pnl", label: "Profit ₹", hint: "profit or loss in rupees", firstDesc: true, get: (p) => p.pnl },
     { key: "pnlPct", label: "%", hint: "profit or loss in percent", firstDesc: true, get: (p) => p.pnl_pct },
   ],
+  [{ key: "status", label: "Status", hint: "what needs a look first", firstDesc: false, get: (p) => ACTION_RANK[p.action.code] }],
 ];
 const SORTS = SORT_COLUMNS.flat();
 
@@ -80,7 +97,8 @@ function sortPositions(rows: Position[], key: SortKey, desc: boolean): Position[
   });
 }
 
-const COLS = "md:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,1fr)]";
+// company · holding · price · value · profit · status · details
+const COLS = "md:grid-cols-[minmax(0,1.6fr)_minmax(0,0.9fr)_minmax(0,0.9fr)_minmax(0,1fr)_minmax(0,0.9fr)_minmax(0,1.4fr)_auto]";
 
 function PositionRow({
   p,
@@ -103,12 +121,12 @@ function PositionRow({
 
   return (
     <li>
-      <div className={`grid grid-cols-2 items-center gap-x-6 gap-y-3 px-5 py-3.5 sm:px-6 ${COLS}`}>
+      <div className={`grid grid-cols-2 items-center gap-x-5 gap-y-3 px-5 py-3 sm:px-6 ${COLS}`}>
         <div className="col-span-2 flex min-w-0 items-start gap-3 md:col-span-1">
           <CompanyAvatar name={p.name} symbol={p.symbol} />
           <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-            <Link href={`/stock/${encodeURIComponent(p.symbol ?? p.isin)}`} className="t-symbol text-base hover:text-accent-ink">
+            <Link href={`/stock/${encodeURIComponent(p.symbol ?? p.isin)}`} className="t-symbol text-[0.9375rem] hover:text-accent-ink">
               {p.symbol ?? p.isin}
             </Link>
             <span className="self-center">
@@ -116,9 +134,6 @@ function PositionRow({
             </span>
           </div>
           <div className="t-name truncate text-[0.8125rem]">{p.name}</div>
-          <button type="button" onClick={() => setOpen(true)} className="mt-1.5 block" title={p.action.why}>
-            <ActionChip action={p.action} />
-          </button>
           </div>
         </div>
 
@@ -144,7 +159,7 @@ function PositionRow({
               <div className="h-1.5 w-full max-w-24 rounded-full bg-track">
                 <div className="h-full rounded-full bg-accent" style={{ width: `${Math.max(2, p.weight_pct)}%` }} />
               </div>
-              <span className="t-meta tabular-nums">{p.weight_pct.toFixed(0)}%</span>
+              <span className="t-meta tabular-nums">{p.weight_pct.toFixed(p.weight_pct < 10 ? 1 : 0)}%</span>
             </div>
           ) : (
             <div className="t-meta">what you paid</div>
@@ -154,6 +169,14 @@ function PositionRow({
         <div className="min-w-0">
           <div className="t-overline md:hidden">Profit / loss</div>
           <Gain amount={p.pnl} percent={p.pnl_pct} />
+        </div>
+
+        <div className="col-span-2 min-w-0 md:col-span-1">
+          <div className="t-overline md:hidden">Status</div>
+          <button type="button" onClick={() => setOpen(true)} className="block max-w-full text-left" title={p.action.why}>
+            <ActionChip action={p.action} />
+            {shortWhy(p.action) && <span className="t-meta mt-1 line-clamp-2 block">{shortWhy(p.action)}</span>}
+          </button>
         </div>
 
         <div className="col-span-2 md:col-span-1 md:text-right">

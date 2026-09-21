@@ -7,6 +7,7 @@ Fed, crude, a war, the budget), or when it comes from the RBI or SEBI themselves
 """
 
 import re
+import time
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 
@@ -269,9 +270,23 @@ def _signal_cards(
     return [card for _, card in scored]
 
 
+_CACHE_S = 120  # feeds refresh every half hour; Home and News both ask on every visit
+_cache: dict[tuple, tuple[float, dict]] = {}
+
+
 def feed(
     hours: int = 48, topic: str | None = None, sector: str | None = None, limit: int = 80
 ) -> dict:
+    key = (hours, topic, sector, limit)
+    hit = _cache.get(key)
+    if hit and time.monotonic() - hit[0] < _CACHE_S:
+        return hit[1]
+    out = _feed(hours, topic, sector, limit)
+    _cache[key] = (time.monotonic(), out)
+    return out
+
+
+def _feed(hours: int, topic: str | None, sector: str | None, limit: int) -> dict:
     cfg = {x["name"]: x for x in sources()}
     r = rules()
     since = datetime.now(UTC) - timedelta(hours=hours)

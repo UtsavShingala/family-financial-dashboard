@@ -135,11 +135,11 @@ html {
 
 /* One dial for overall size. Every size and space in the app is in rem, so this scales text,
    padding and gaps together. Laptops with Windows display scaling draw 16px large, so tablets
-   and up run at 14px (asked for twice: 16px and then 14.5px both read too large on a 1080p
-   laptop at 125% Windows scaling); phones stay at 16px, where smaller text is harder to read. */
+   and up run at 13px (asked for three times: 16px, 14.5px and 14px all read too large on a
+   1080p laptop at 125% Windows scaling); phones stay at 16px, where smaller text is harder to read. */
 @media (min-width: 640px) {
   html {
-    font-size: 87.5%;
+    font-size: 81.25%;
   }
 }
 
