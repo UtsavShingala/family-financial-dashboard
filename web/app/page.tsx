@@ -10,7 +10,7 @@ import { CardSkeletons, ErrorNote, Honesty } from "@/components/States";
 import { Card, PageHeader, SectionTitle, StatTile } from "@/components/ui";
 import { useApi } from "@/components/useApi";
 import { inDays, longDate, pct, rupees, shortDate, signedRupees, splitAmount } from "@/lib/format";
-import type { HomeResponse } from "@/lib/types";
+import type { HomeResponse, SuggestedAction } from "@/lib/types";
 
 // Home answers "what do I need to know today?", starting from what the family holds: the
 // portfolio at a glance, the holdings that need a look, the week's filings from held companies,
@@ -39,10 +39,24 @@ function Quiet({ children }: { children: React.ReactNode }) {
   return <p className="t-meta px-5 py-6">{children}</p>;
 }
 
+// Most urgent first. Home shows only the head of this list; the portfolio's Status column has
+// every one of them, which is why a long list here would only be the same thing twice.
+const RANK: Record<SuggestedAction["code"], number> = { trim: 0, review: 1, watch_results: 2, hard_to_exit: 3, hold: 4 };
+const ATTENTION_SHOWN = 6;
+
+/** The rule's first sentence: what is wrong. The advice that follows it is the same on every row. */
+function headline(a: SuggestedAction): string {
+  const i = a.why.indexOf(". ");
+  return i === -1 ? a.why : a.why.slice(0, i + 1);
+}
+
 export default function HomePage() {
   const { data, error, loading } = useApi<HomeResponse>("/home");
   const t = data?.portfolio?.totals;
-  const attention = data?.portfolio?.attention ?? [];
+  const attention = [...(data?.portfolio?.attention ?? [])].sort(
+    (a, b) => RANK[a.action.code] - RANK[b.action.code] || b.action.reasons.length - a.action.reasons.length
+  );
+  const flagged = attention.slice(0, ATTENTION_SHOWN);
   // NSE often sends two notices for one meeting (RAMASTEEL did on 22 Sept): one row per company
   // per day, marked as a results day if either notice says so
   const meetings = new Map<string, { symbol: string; date: string; days: number; results: boolean }>();
@@ -108,7 +122,14 @@ export default function HomePage() {
                 <StatTile
                   label="Needs a look"
                   value={attention.length}
-                  hint={attention.length ? attention.map((a) => a.symbol).join(", ") : "nothing flagged"}
+                  hint={
+                    attention.length
+                      ? `of ${t.positions} · ${flagged
+                          .slice(0, 3)
+                          .map((a) => a.symbol ?? a.name)
+                          .join(", ")}${attention.length > 3 ? ` +${attention.length - 3}` : ""}`
+                      : "nothing flagged"
+                  }
                 />
               </div>
             </Card>
@@ -143,21 +164,25 @@ export default function HomePage() {
 
             <div className="min-w-0 space-y-8">
               <section className="space-y-4">
-                <SectionTitle>Needs a look</SectionTitle>
+                <SectionTitle aside={attention.length > ATTENTION_SHOWN ? <More href="/portfolio">All {attention.length}</More> : undefined}>
+                  Needs a look
+                </SectionTitle>
                 <Card className="overflow-hidden">
                   {attention.length ? (
                     <ul className="divide-y divide-line">
-                      {attention.map((a) => (
-                        <li key={a.isin} className="flex gap-3 px-5 py-3.5">
+                      {flagged.map((a) => (
+                        <li key={a.isin} className="flex items-start gap-3 px-5 py-3">
                           <CompanyAvatar name={a.name} symbol={a.symbol} size="sm" />
                           <div className="min-w-0 flex-1">
                             <div className="flex flex-wrap items-center gap-2">
-                              <Link href={`/stock/${encodeURIComponent(a.symbol ?? a.isin)}`} className="text-sm font-bold hover:text-accent-ink">
+                              <Link href={`/stock/${encodeURIComponent(a.symbol ?? a.isin)}`} className="t-symbol text-[0.9375rem] hover:text-accent-ink">
                                 {a.symbol ?? a.name}
                               </Link>
                               <ActionChip action={a.action} />
                             </div>
-                            <p className="mt-1 text-sm leading-relaxed text-ink-2">{a.action.why}</p>
+                            <p className="mt-0.5 text-[0.8125rem] leading-snug text-ink-2" title={a.action.why}>
+                              {headline(a.action)}
+                            </p>
                           </div>
                         </li>
                       ))}
@@ -174,7 +199,7 @@ export default function HomePage() {
                   {coming.length ? (
                     <ul className="divide-y divide-line">
                       {coming.map((c) => (
-                        <li key={c.key} className="flex gap-4 px-5 py-3.5">
+                        <li key={c.key} className="flex gap-4 px-5 py-3">
                           <div className="w-16 shrink-0">
                             <div className="text-sm font-bold">{shortDate(c.date)}</div>
                             <div className="t-meta">{inDays(c.days)}</div>

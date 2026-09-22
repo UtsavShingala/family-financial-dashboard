@@ -13,7 +13,7 @@ export function NewsRow({ e }: { e: FilingEvent }) {
   const up = m ? m.stock_pct > 0 : false;
   const flat = m ? Math.abs(m.stock_pct) < 0.5 : true;
   return (
-    <li className="flex gap-3 px-5 py-3.5">
+    <li className="flex gap-3 px-5 py-3">
       <CompanyAvatar name={e.name} symbol={e.symbol} size="sm" />
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
@@ -34,7 +34,7 @@ export function NewsRow({ e }: { e: FilingEvent }) {
             </span>
           )}
         </div>
-        <p className="mt-0.5 text-sm leading-relaxed text-ink">{e.news.line}</p>
+        <p className="mt-0.5 text-sm leading-snug text-ink">{e.news.line}</p>
       </div>
     </li>
   );
