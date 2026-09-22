@@ -20,7 +20,8 @@ jobs:
       - uses: astral-sh/setup-uv@v5
         with:
           enable-cache: true
-      - run: uv sync --frozen
+      # the dev tools are an optional extra, so a plain sync leaves ruff and pytest out
+      - run: uv sync --frozen --extra dev
       - name: Lint
         run: uv run ruff check src tests
       - name: Format
@@ -44,6 +45,10 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
       - run: npm ci
+      # Next writes the types for its own routes (LayoutProps, PageProps) into .next/types,
+      # which a fresh checkout does not have and tsc cannot resolve without
+      - name: Generate route types
+        run: npx next typegen
       - name: Typecheck
         run: npx tsc --noEmit
       - name: Lint
