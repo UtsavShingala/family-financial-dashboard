@@ -71,8 +71,10 @@ export default function MoversPage() {
   const indexes = useIndexes();
   const { data, error, loading, stale } = useApi<MoversResponse>(`/movers?window=${window}&index=${index}`);
   const sectors = data?.sectors ?? [];
-  const best = sectors.slice(0, 4);
-  const worst = sectors.slice(-4).reverse();
+  // Best four and worst four, unless there are not enough to keep those apart: inside the Nifty
+  // 50 only a handful of industries have three stocks, and the two ends would then be the same
+  // sector twice. Already ordered best first, so the tail is the worst end.
+  const strip = sectors.length <= 8 ? sectors : [...sectors.slice(0, 4), ...sectors.slice(-4)];
 
   return (
     <div className="space-y-7">
@@ -108,7 +110,7 @@ export default function MoversPage() {
             <section className="space-y-3">
               <SectionTitle>Which sectors moved · middle stock of each</SectionTitle>
               <Card className="grid grid-cols-2 gap-x-8 gap-y-2 p-5 sm:grid-cols-4">
-                {[...best, ...worst].map((s) => (
+                {strip.map((s) => (
                   <div key={s.industry} className="flex items-baseline justify-between gap-3 border-b border-line pb-1.5">
                     <span className="truncate text-[0.8125rem] font-semibold">{s.industry}</span>
                     <Pct v={s.median_pct} />
