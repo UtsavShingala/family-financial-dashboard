@@ -3,6 +3,8 @@
 import logging
 from datetime import date
 
+from sqlalchemy import select
+
 from financial_dashboard.collect.bse import scrip_master
 from financial_dashboard.collect.nse import eod
 from financial_dashboard.db.models import Instrument
@@ -55,6 +57,34 @@ def build_rows(
     return list(by_isin.values()), skipped
 
 
+def release_moved_codes(s, rows: list[dict]) -> list[tuple[str, str, str]]:
+    """Take a BSE code or an NSE symbol off the old ISIN when it has moved to a new one.
+
+    A company's ISIN changes when it splits its face value or restructures: TAAL Tech became
+    INE524T01029 on 22 September 2026 while scrip 539956 and the symbol TAALTECH stayed the
+    same. Both columns are unique, so the new row cannot be written until the old one lets go.
+    The old row is kept, because prices and filings already stored point at that ISIN; it simply
+    stops claiming a code that now belongs to another ISIN.
+    """
+    moved: list[tuple[str, str, str]] = []
+    for column, key in (
+        (Instrument.bse_scrip_cd, "bse_scrip_cd"),
+        (Instrument.nse_symbol, "nse_symbol"),
+    ):
+        wanted = {r[key]: r["isin"] for r in rows if r.get(key)}
+        if not wanted:
+            continue
+        for old in s.scalars(select(Instrument).where(column.in_(wanted))).all():
+            code = getattr(old, key)
+            if wanted[code] != old.isin:
+                setattr(old, key, None)
+                moved.append((key, code, old.isin))
+                log.warning("instruments: %s %s moved off %s", key, code, old.isin)
+    if moved:
+        s.flush()
+    return moved
+
+
 def refresh(day: date, nse_day: date | None = None) -> dict[str, int]:
     """Upsert every ISIN we know. `nse_day` is the last trading day with a bhavcopy on disk."""
     scrips = scrip_master.load(day)
@@ -65,6 +95,12 @@ def refresh(day: date, nse_day: date | None = None) -> dict[str, int]:
             nse_map = {isin: sym for sym, isin in eod.parse_bhavcopy_isins(raw).items()}
     rows, skipped = build_rows(scrips, nse_map, day)
     with session() as s:
+        moved = release_moved_codes(s, rows)
         n = upsert(s, Instrument, rows, ["isin"])
     log.info("instruments: %d upserted, %d BSE rows without ISIN skipped", n, skipped)
-    return {"upserted": n, "skipped": skipped, "nse_symbols": len(nse_map)}
+    return {
+        "upserted": n,
+        "skipped": skipped,
+        "nse_symbols": len(nse_map),
+        "moved_codes": len(moved),
+    }
