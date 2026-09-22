@@ -24,7 +24,19 @@ function niceTicks(min: number, max: number, count = 4): number[] {
   return out;
 }
 
-export function PriceChart({ bars }: { bars: Bar[] }) {
+/** A line or a set of levels drawn over the price. Each one is labelled, never colour alone. */
+export interface Overlay {
+  key: string;
+  label: string;
+  color: string;
+  dash?: string;
+  /** One value per drawn bar, or null where there is not enough history yet. */
+  points?: (number | null)[];
+  /** Horizontal lines: a price the stock has turned at before. */
+  levels?: { value: number; label: string }[];
+}
+
+export function PriceChart({ bars, overlays = [] }: { bars: Bar[]; overlays?: Overlay[] }) {
   const wrap = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(720);
   const [hover, setHover] = useState<number | null>(null);
@@ -46,9 +58,15 @@ export function PriceChart({ bars }: { bars: Bar[] }) {
     );
   }
 
-  const closes = pts.map((p) => p.close);
-  const lo = Math.min(...closes);
-  const hi = Math.max(...closes);
+  const drawn = [
+    ...pts.map((p) => p.close),
+    ...overlays.flatMap((o) => [
+      ...(o.points ?? []).filter((v): v is number => v !== null),
+      ...(o.levels ?? []).map((l) => l.value),
+    ]),
+  ];
+  const lo = Math.min(...drawn);
+  const hi = Math.max(...drawn);
   const padY = (hi - lo || hi * 0.02) * 0.12;
   const y0 = lo - padY;
   const y1 = hi + padY;
@@ -110,6 +128,41 @@ export function PriceChart({ bars }: { bars: Bar[] }) {
               {shortDate(pts[i].date)}
             </text>
           ))}
+          {overlays.map((o) => (
+            <g key={o.key}>
+              {o.points && (
+                <path
+                  d={o.points
+                    .map((v, i) => (v === null ? null : `${i && o.points![i - 1] !== null ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`))
+                    .filter(Boolean)
+                    .join(" ")}
+                  fill="none"
+                  stroke={o.color}
+                  strokeWidth="1.5"
+                  strokeDasharray={o.dash}
+                  strokeLinejoin="round"
+                  opacity="0.9"
+                />
+              )}
+              {(o.levels ?? []).map((l) => (
+                <g key={`${o.key}-${l.value}`}>
+                  <line
+                    x1={PAD.left}
+                    x2={PAD.left + iw}
+                    y1={y(l.value)}
+                    y2={y(l.value)}
+                    stroke={o.color}
+                    strokeWidth="1.5"
+                    strokeDasharray={o.dash ?? "4 3"}
+                    opacity="0.75"
+                  />
+                  <text x={PAD.left + 4} y={y(l.value) - 4} fontSize="11.5" fill={o.color} style={{ fontVariantNumeric: "tabular-nums" }}>
+                    {l.label}
+                  </text>
+                </g>
+              ))}
+            </g>
+          ))}
           <path d={area} fill="var(--accent)" opacity="0.1" />
           <path d={line} fill="none" stroke="var(--accent)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
           {hover !== null && (
@@ -165,6 +218,62 @@ export function PriceChart({ bars }: { bars: Bar[] }) {
   );
 }
 
+
+// --- what traders draw on a chart -----------------------------------------------------------
+// Every line here is arithmetic on the closes we already hold: no indicator library, no feed.
+// Nothing is drawn until it is asked for, because a chart with five lines on it by default
+// answers a question nobody asked.
+
+/** The average close of the last n sessions, at each session. Null until there are n of them. */
+export function movingAverage(values: number[], n: number): (number | null)[] {
+  const out: (number | null)[] = [];
+  let sum = 0;
+  for (let i = 0; i < values.length; i++) {
+    sum += values[i];
+    if (i >= n) sum -= values[i - n];
+    out.push(i >= n - 1 ? sum / n : null);
+  }
+  return out;
+}
+
+/**
+ * Prices the stock has turned at more than once: the levels traders call support and resistance.
+ *
+ * A turning point is a session whose high is the highest, or whose low is the lowest, of the
+ * `reach` sessions either side of it. Turning points within `tolerance` of each other are the
+ * same level, and a level counts only if the stock turned there at least twice — one turn is a
+ * date, not a level. The levels nearest today's price are the ones worth drawing.
+ */
+export function swingLevels(
+  bars: Bar[],
+  { reach = 6, tolerance = 0.02, most = 3 } = {},
+): { value: number; label: string }[] {
+  const turns: number[] = [];
+  for (let i = reach; i < bars.length - reach; i++) {
+    const window = bars.slice(i - reach, i + reach + 1);
+    const high = bars[i].high;
+    const low = bars[i].low;
+    if (high !== null && window.every((b) => (b.high ?? -Infinity) <= high)) turns.push(high);
+    if (low !== null && window.every((b) => (b.low ?? Infinity) >= low)) turns.push(low);
+  }
+  const clusters: number[][] = [];
+  for (const t of turns.sort((a, b) => a - b)) {
+    const open = clusters[clusters.length - 1];
+    if (open && t / open[0] - 1 <= tolerance) open.push(t);
+    else clusters.push([t]);
+  }
+  const price = bars[bars.length - 1]?.close ?? 0;
+  return clusters
+    .filter((c) => c.length >= 2)
+    .map((c) => ({ value: c.reduce((a, b) => a + b, 0) / c.length, touches: c.length }))
+    .sort((a, b) => Math.abs(a.value - price) - Math.abs(b.value - price))
+    .slice(0, most)
+    .map((l) => ({
+      value: l.value,
+      label: `${l.value < price ? "held" : "stalled"} at ${Math.round(l.value).toLocaleString("en-IN")} · ${l.touches} times`,
+    }));
+}
+
 // --- range control -------------------------------------------------------------------------
 // The page already holds about a year of closes, so a range is a slice of what is in hand: no
 // second request, and switching is instant. "Custom" is two dates over the same data.
@@ -184,11 +293,22 @@ function daysAgo(last: string, days: number): string {
   return d.toISOString().slice(0, 10);
 }
 
+// Off by default, one chip each. Averages are worked out over the whole history we hold, not
+// over the window on screen, so a 200-day line is a real 200-day line at the left edge too.
+const LINES: { key: string; label: string; hint: string; color: string; dash?: string; days?: number }[] = [
+  { key: "ma20", label: "20-day average", hint: "the short trend", color: "var(--tier-2)", days: 20 },
+  { key: "ma50", label: "50-day average", hint: "the medium trend", color: "var(--warn-mark)", days: 50 },
+  { key: "ma200", label: "200-day average", hint: "the long trend", color: "var(--ink-3)", dash: "5 4", days: 200 },
+  { key: "levels", label: "Support & resistance", hint: "prices it has turned at before", color: "var(--tier-5)", dash: "4 3" },
+  { key: "hilo", label: "Highest & lowest", hint: "of the period on screen", color: "var(--line-strong)", dash: "2 4" },
+];
+
 /** The chart with its own period buttons, and the move over whatever period is showing. */
 export function PriceChartPanel({ bars }: { bars: Bar[] }) {
   const [range, setRange] = useState("6m");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
+  const [on, setOn] = useState<string[]>([]);  // nothing drawn until it is asked for
 
   const first = bars[0]?.date ?? "";
   const last = bars[bars.length - 1]?.date ?? "";
@@ -196,6 +316,35 @@ export function PriceChartPanel({ bars }: { bars: Bar[] }) {
   const start = range === "custom" ? from || first : daysAgo(last, chosen.days ?? 182);
   const end = range === "custom" ? to || last : last;
   const shown = bars.filter((b) => b.date >= start && b.date <= end);
+
+  // averages come from the whole history, then are cut to the window, so the line is correct
+  // at the left edge instead of starting a month in
+  const all = bars.filter((b) => b.close !== null);
+  const firstShown = all.findIndex((b) => b.date >= start);
+  const overlays: Overlay[] = [];
+  for (const l of LINES.filter((l) => on.includes(l.key))) {
+    if (l.days) {
+      const series = movingAverage(all.map((b) => b.close as number), l.days);
+      overlays.push({ key: l.key, label: l.label, color: l.color, dash: l.dash, points: series.slice(Math.max(0, firstShown)) });
+    } else if (l.key === "levels") {
+      overlays.push({ key: l.key, label: l.label, color: l.color, dash: l.dash, levels: swingLevels(shown) });
+    } else {
+      const highs = shown.map((b) => b.high).filter((v): v is number => v !== null);
+      const lows = shown.map((b) => b.low).filter((v): v is number => v !== null);
+      if (highs.length && lows.length) {
+        overlays.push({
+          key: l.key,
+          label: l.label,
+          color: l.color,
+          dash: l.dash,
+          levels: [
+            { value: Math.max(...highs), label: `highest ${Math.round(Math.max(...highs)).toLocaleString("en-IN")}` },
+            { value: Math.min(...lows), label: `lowest ${Math.round(Math.min(...lows)).toLocaleString("en-IN")}` },
+          ],
+        });
+      }
+    }
+  }
 
   const closes = shown.filter((b) => b.close !== null);
   const move =
@@ -250,7 +399,34 @@ export function PriceChartPanel({ bars }: { bars: Bar[] }) {
           </span>
         )}
       </div>
-      <PriceChart bars={shown} />
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="t-overline mr-1">Draw</span>
+        {LINES.map((l) => {
+          const active = on.includes(l.key);
+          return (
+            <button
+              key={l.key}
+              type="button"
+              aria-pressed={active}
+              title={l.hint}
+              onClick={() => setOn(active ? on.filter((k) => k !== l.key) : [...on, l.key])}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[0.75rem] font-semibold transition-colors ${
+                active ? "border-accent bg-accent-wash text-accent-ink" : "border-line text-ink-3 hover:border-line-strong hover:text-ink-2"
+              }`}
+            >
+              <span className="h-0.5 w-3.5 rounded" style={{ background: l.color }} aria-hidden />
+              {l.label}
+            </button>
+          );
+        })}
+        {on.length > 0 && (
+          <button type="button" onClick={() => setOn([])} className="ml-1 text-[0.75rem] font-semibold text-ink-3 hover:text-ink">
+            Clear
+          </button>
+        )}
+      </div>
+
+      <PriceChart bars={shown} overlays={overlays} />
     </div>
   );
 }

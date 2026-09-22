@@ -6,6 +6,8 @@ nse:
   announcements: /api/corporate-announcements
   board_meetings: /api/corporate-board-meetings
   corporate_actions: /api/corporates-corporateActions
+  fii_dii: /api/fiidiiTradeReact          # institutions' buying and selling, whole market
+  shareholding: /api/corporate-share-holdings-master   # promoter vs public, by quarter
   holidays: /api/holiday-master
   preopen: /api/market-data-pre-open
   bulk_block: /api/historicalOR/bulk-block-short-deals   # newer route; fallback below

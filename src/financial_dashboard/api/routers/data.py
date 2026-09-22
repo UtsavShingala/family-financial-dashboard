@@ -10,6 +10,7 @@ from financial_dashboard.core.time import today_ist
 from financial_dashboard.read import (
     calendar,
     events,
+    flows,
     health,
     home,
     movers,
@@ -43,6 +44,12 @@ def news(
 ) -> dict:
     """Headlines merged across outlets, the sectors they touch, and the market signals in them."""
     return news_feed.feed(hours=hours, topic=topic or None, sector=sector or None)
+
+
+@router.get("/flows")
+def market_flows() -> dict:
+    """What foreign and domestic institutions bought and sold across the market."""
+    return flows.flows()
 
 
 @router.get("/indexes")

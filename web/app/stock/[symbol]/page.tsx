@@ -149,7 +149,19 @@ export default function StockPageView({ params }: { params: Promise<{ symbol: st
       {data.figures && (
         <section className="space-y-4">
           <SectionTitle>What the company earns</SectionTitle>
-          <FiguresPanel f={data.figures} industry={data.instrument.industry} />
+          <FiguresPanel
+            f={data.figures}
+            industry={data.instrument.industry}
+            ownership={
+              data.ownership.length
+                ? {
+                    ...data.ownership[data.ownership.length - 1],
+                    promoter_prev_pct: data.ownership.at(-2)?.promoter_pct ?? null,
+                    prev_as_of: data.ownership.at(-2)?.as_of ?? null,
+                  }
+                : null
+            }
+          />
         </section>
       )}
 

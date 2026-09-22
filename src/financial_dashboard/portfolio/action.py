@@ -38,6 +38,7 @@ KIND = {
     "dear_price": "expensive",
     "loss_making": "no profit",
     "weak_returns": "weak returns",
+    "promoters_selling": "promoters selling",
 }
 
 # Where each kind comes from. A review asks for agreement between two of these three, because
@@ -50,6 +51,7 @@ CATEGORY = {
     "expensive": "the accounts",
     "no profit": "the accounts",
     "weak returns": "the accounts",
+    "promoters selling": "who owns it",
 }
 
 LABELS = {

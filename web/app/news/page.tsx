@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { FlowsStrip } from "@/components/FlowsStrip";
 import { Info } from "@/components/Icons";
 import { byDay, NewsStoryRow, outletName } from "@/components/NewsStoryRow";
 import { SignalCard } from "@/components/SignalCard";
@@ -55,6 +56,11 @@ export default function NewsPage() {
         title="News"
         subtitle="What is happening in India and the world, and what it usually means for which stocks."
       />
+
+      <section className="space-y-3">
+        <SectionTitle>Who was buying the market</SectionTitle>
+        <FlowsStrip />
+      </section>
 
       {error && <ErrorNote message={error} />}
       {loading && <CardSkeletons count={2} />}

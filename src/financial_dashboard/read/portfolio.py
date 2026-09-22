@@ -16,6 +16,7 @@ from financial_dashboard.db.models import (
     Fundamental,
     Holding,
     Instrument,
+    Shareholding,
 )
 from financial_dashboard.db.session import session
 from financial_dashboard.portfolio.action import decide
@@ -88,6 +89,19 @@ def _industry_pe(s, figures: dict[str, Fundamental]) -> dict[str, tuple[float, i
     return out
 
 
+def _ownership(s) -> dict[str, list[Shareholding]]:
+    """The last two filed quarters per company: the change is what the rule reads."""
+    rows = s.scalars(
+        select(Shareholding).order_by(Shareholding.isin, Shareholding.as_of.desc())
+    ).all()
+    out: dict[str, list[Shareholding]] = {}
+    for r in rows:
+        kept = out.setdefault(r.isin, [])
+        if len(kept) < 2:
+            kept.append(r)
+    return out
+
+
 def portfolio(owner: str | None = None) -> dict:
     with session() as s:
         rows = s.execute(
@@ -135,6 +149,7 @@ def portfolio(owner: str | None = None) -> dict:
         today = today_ist()
         figures = _fundamentals(s)
         industry_pe = _industry_pe(s, figures)
+        owners_by_isin = _ownership(s)
         priced = sum(1 for p in positions if p["value"] is not None)
         for p, (i, _) in zip(positions, by_isin.values(), strict=True):
             f = figures.get(i.isin)
@@ -155,7 +170,19 @@ def portfolio(owner: str | None = None) -> dict:
                 if f
                 else None
             )
-            observations = check(_facts(s, i, p, bench, today, f, industry_pe))
+            held_by = owners_by_isin.get(i.isin, [])
+            p["ownership"] = (
+                {
+                    "as_of": held_by[0].as_of.isoformat(),
+                    "promoter_pct": held_by[0].promoter_pct,
+                    "public_pct": held_by[0].public_pct,
+                    "promoter_prev_pct": held_by[1].promoter_pct if len(held_by) > 1 else None,
+                    "prev_as_of": held_by[1].as_of.isoformat() if len(held_by) > 1 else None,
+                }
+                if held_by
+                else None
+            )
+            observations = check(_facts(s, i, p, bench, today, f, industry_pe, held_by))
             p["health"] = [asdict(o) for o in observations]
             p["action"] = asdict(decide(observations, p["weight_pct"], priced))
 
@@ -238,6 +265,7 @@ def _facts(
     today: date,
     figures: Fundamental | None = None,
     industry_pe: dict[str, tuple[float, int]] | None = None,
+    held_by: list[Shareholding] | None = None,
 ) -> HoldingFacts:
     """Gather what the health rules need for one company. Small, indexed queries only."""
     series = _series(s, i.nse_symbol) if i.nse_symbol else Series([])
@@ -304,6 +332,9 @@ def _facts(
         industry=i.industry,
         industry_pe=(industry_pe or {}).get(i.industry or "", (None, 0))[0],
         industry_n=(industry_pe or {}).get(i.industry or "", (None, 0))[1],
+        promoter_pct=held_by[0].promoter_pct if held_by else None,
+        promoter_prev_pct=held_by[1].promoter_pct if held_by and len(held_by) > 1 else None,
+        promoter_quarter=held_by[0].as_of.strftime("%b %Y") if held_by else None,
         recent_filings=[
             {
                 "label": f.event_type.replace("_", " ").lower()

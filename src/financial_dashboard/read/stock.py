@@ -15,6 +15,7 @@ from financial_dashboard.db.models import (
     Fundamental,
     Instrument,
     NewsItem,
+    Shareholding,
 )
 from financial_dashboard.db.session import session
 from financial_dashboard.read.events import _base_query, display_symbol, event_dict
@@ -145,6 +146,24 @@ def _figures(s, i: Instrument) -> dict | None:
     }
 
 
+def _ownership(s, i: Instrument) -> list[dict]:
+    """Who owned the company at each of the last filed quarters, oldest first."""
+    rows = s.scalars(
+        select(Shareholding)
+        .where(Shareholding.isin == i.isin)
+        .order_by(Shareholding.as_of.desc())
+        .limit(8)
+    ).all()
+    return [
+        {
+            "as_of": r.as_of.isoformat(),
+            "promoter_pct": r.promoter_pct,
+            "public_pct": r.public_pct,
+        }
+        for r in reversed(rows)
+    ]
+
+
 def stock_page(symbol: str, filings_limit: int = 60) -> dict | None:
     today = today_ist()
     with session() as s:
@@ -245,6 +264,7 @@ def stock_page(symbol: str, filings_limit: int = 60) -> dict | None:
                 "plain_line": plain_line(i),
             },
             "figures": _figures(s, i),
+            "ownership": _ownership(s, i),
             "price": price_stats(bars),
             "bars": bars,
             "filings": filings,

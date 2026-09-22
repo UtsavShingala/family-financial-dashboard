@@ -89,6 +89,30 @@ class Fundamental(Base, IngestedMixin):
     bse_industry: Mapped[str | None] = mapped_column(String(60))
 
 
+class MarketFlow(Base, IngestedMixin):
+    """FII and DII buying and selling across the whole market, one row per day per category."""
+
+    __tablename__ = "market_flow"
+
+    date: Mapped[date] = mapped_column(Date, primary_key=True)
+    category: Mapped[str] = mapped_column(String(4), primary_key=True)  # FII | DII
+    buy_cr: Mapped[float | None] = mapped_column(Float)
+    sell_cr: Mapped[float | None] = mapped_column(Float)
+    net_cr: Mapped[float | None] = mapped_column(Float)
+
+
+class Shareholding(Base, IngestedMixin):
+    """Who owns the company, at each quarter end. The direction is the useful part."""
+
+    __tablename__ = "shareholding"
+
+    isin: Mapped[str] = mapped_column(String(12), primary_key=True)
+    as_of: Mapped[date] = mapped_column(Date, primary_key=True)
+    promoter_pct: Mapped[float | None] = mapped_column(Float)
+    public_pct: Mapped[float | None] = mapped_column(Float)
+    trusts_pct: Mapped[float | None] = mapped_column(Float)
+
+
 class IndexMember(Base, IngestedMixin):
     """Which companies are in which NSE index, as of the last collection.
 

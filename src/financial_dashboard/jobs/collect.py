@@ -10,7 +10,16 @@ from sqlalchemy import delete, select, update
 from financial_dashboard.collect.amfi import nav as amfi_nav
 from financial_dashboard.collect.bse import fundamentals
 from financial_dashboard.collect.news import rss
-from financial_dashboard.collect.nse import eod, events, holidays, indices, industry
+from financial_dashboard.collect.nse import (
+    eod,
+    events,
+    flows,
+    holidays,
+    indices,
+    industry,
+    shareholding,
+)
+from financial_dashboard.collect.nse.client import NseClient
 from financial_dashboard.collect.yf import bars as yf_bars
 from financial_dashboard.core.http import Client
 from financial_dashboard.core.time import IST, today_ist
@@ -25,8 +34,10 @@ from financial_dashboard.db.models import (
     IndexMember,
     Instrument,
     IntradayBar,
+    MarketFlow,
     MfNav,
     NewsItem,
+    Shareholding,
 )
 from financial_dashboard.db.session import session, upsert
 from financial_dashboard.normalise import instruments as norm_instruments
@@ -97,6 +108,41 @@ def collect_industries() -> dict:
         if rows:
             s.execute(update(Instrument), rows)
     return {"upserted": len(rows), "listed": len(by_isin)}
+
+
+def collect_flows() -> dict:
+    """FII and DII buying and selling for the day. NSE serves only the latest day, so the
+    history exists because we keep it."""
+    rows = flows.fetch()
+    with session() as s:
+        n = upsert(s, MarketFlow, rows, ["date", "category"])
+    return {"upserted": n, "days": sorted({str(r["date"]) for r in rows})}
+
+
+def collect_shareholding() -> dict:
+    """Promoter and public holdings, quarter by quarter, for the family's own companies.
+    Filed once a quarter, so weekly is often enough to catch a new one."""
+    with session() as s:
+        targets = list(
+            dict.fromkeys(
+                s.execute(
+                    select(Instrument.nse_symbol, Instrument.isin)
+                    .join(Holding, Holding.isin == Instrument.isin)
+                    .where(Instrument.nse_symbol.is_not(None))
+                ).all()
+            )
+        )
+    rows: list[dict] = []
+    with NseClient() as c:
+        for symbol, isin in targets:
+            try:
+                rows.extend(shareholding.fetch(symbol, isin, c))
+            except Exception as exc:  # one company must not stop the rest
+                log.warning("shareholding %s: %s", symbol, exc)
+            sleep(PAUSE_S)
+    with session() as s:
+        n = upsert(s, Shareholding, rows, ["isin", "as_of"])
+    return {"companies": len(targets), "quarters": n}
 
 
 def _fundamental_targets(s, wide: bool) -> list[tuple[str, str]]:

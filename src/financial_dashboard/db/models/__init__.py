@@ -18,8 +18,10 @@ from financial_dashboard.db.models.market import (
     IndexMember,
     Instrument,
     IntradayBar,
+    MarketFlow,
     MfNav,
     NewsItem,
+    Shareholding,
 )
 from financial_dashboard.db.models.portfolio import Holding
 
@@ -39,7 +41,9 @@ __all__ = [
     "IndexMember",
     "Instrument",
     "IntradayBar",
+    "MarketFlow",
     "JobRun",
     "MfNav",
     "NewsItem",
+    "Shareholding",
 ]

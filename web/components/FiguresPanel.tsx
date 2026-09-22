@@ -1,5 +1,6 @@
+import { OwnershipLine } from "@/components/OwnershipLine";
 import { crore } from "@/lib/format";
-import type { Figures } from "@/lib/types";
+import type { Figures, Ownership } from "@/lib/types";
 
 // What the company earns and what the market pays for it. Every number is stated with what it
 // means in words, because "P/E 53" tells a family nothing on its own.
@@ -17,7 +18,15 @@ function Item({ label, value, note }: { label: string; value: string; note?: str
 const one = (v: number | null | undefined, suffix = "") =>
   v === null || v === undefined ? "—" : `${v.toFixed(1)}${suffix}`;
 
-export function FiguresPanel({ f, industry }: { f: Figures; industry: string | null }) {
+export function FiguresPanel({
+  f,
+  industry,
+  ownership,
+}: {
+  f: Figures;
+  industry: string | null;
+  ownership?: Ownership | null;
+}) {
   const loss = f.eps !== null && f.eps <= 0;
   const peNote = loss
     ? "it is making a loss, so this means nothing"
@@ -48,6 +57,7 @@ export function FiguresPanel({ f, industry }: { f: Figures; industry: string | n
         <Item label="Profit margin" value={one(f.npm, "%")} note={`operating ${one(f.opm, "%")}`} />
         <Item label="Market value" value={f.mcap_cr ? crore(f.mcap_cr) : "—"} note="the whole company" />
       </div>
+      {ownership && <OwnershipLine o={ownership} />}
       <p className="t-meta mt-3">
         BSE&apos;s own figures from the last four quarters. They say what the company has earned, not what it will
         earn, and they are one input to the status beside them — never the whole story.

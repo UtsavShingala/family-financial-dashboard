@@ -195,7 +195,7 @@ function PositionRow({
       {open && (
         <div className="space-y-3 border-t border-line bg-surface-2/60 px-5 py-5 sm:px-6">
           <ActionBlock action={p.action} />
-          {p.figures && <FiguresPanel f={p.figures} industry={p.industry} />}
+          {p.figures && <FiguresPanel f={p.figures} industry={p.industry} ownership={p.ownership} />}
           <HealthList items={p.health} />
           <div className="t-overline pt-2">Your purchases</div>
           {p.lots.map((lot) =>

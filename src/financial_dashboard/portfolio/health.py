@@ -30,6 +30,8 @@ CHEAP_VS_INDUSTRY = 0.6
 DEAR_PE = 60.0  # when there is nothing to compare with
 INDUSTRY_MIN_COMPANIES = 5
 WEAK_ROE_PCT, STRONG_ROE_PCT = 8.0, 18.0
+# promoters buying or selling their own company, quarter on quarter, in points
+PROMOTER_MOVE_PCT = 2.0
 
 
 @dataclass(frozen=True)
@@ -60,6 +62,10 @@ class HoldingFacts:
     industry: str | None = None
     industry_pe: float | None = None  # the middle P/E of its industry
     industry_n: int = 0
+    # who owns it, from the quarterly filing
+    promoter_pct: float | None = None
+    promoter_prev_pct: float | None = None
+    promoter_quarter: str | None = None
 
 
 def _avg(values: list[float], n: int) -> float | None:
@@ -256,6 +262,38 @@ def recent_news(f: HoldingFacts) -> list[Observation]:
     return out
 
 
+def ownership(f: HoldingFacts) -> list[Observation]:
+    """What the people who run the company did with their own shares.
+
+    Promoters know the business better than any outside rule does, so a stake they cut is worth
+    a look and a stake they add is worth noting. Only the change between two filed quarters is
+    read; the level on its own says little, since plenty of good companies are widely held.
+    """
+    if f.promoter_pct is None or f.promoter_prev_pct is None:
+        return []
+    move = f.promoter_pct - f.promoter_prev_pct
+    when = f" in the quarter to {f.promoter_quarter}" if f.promoter_quarter else ""
+    if move <= -PROMOTER_MOVE_PCT:
+        return [
+            Observation(
+                "promoters_selling",
+                "caution",
+                f"The promoters cut their own stake from {f.promoter_prev_pct:.1f}% to "
+                f"{f.promoter_pct:.1f}%{when}.",
+            )
+        ]
+    if move >= PROMOTER_MOVE_PCT:
+        return [
+            Observation(
+                "promoters_buying",
+                "good",
+                f"The promoters raised their own stake from {f.promoter_prev_pct:.1f}% to "
+                f"{f.promoter_pct:.1f}%{when}.",
+            )
+        ]
+    return []
+
+
 def business(f: HoldingFacts) -> list[Observation]:
     """What the company earns, and what the market is paying for it.
 
@@ -326,6 +364,7 @@ def business(f: HoldingFacts) -> list[Observation]:
 RULES = (
     your_position,
     business,
+    ownership,
     trend,
     distance_from_high,
     against_index,

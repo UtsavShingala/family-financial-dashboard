@@ -103,6 +103,7 @@ export interface StockPage {
     plain_line: string;
   };
   figures: Figures | null;
+  ownership: { as_of: string; promoter_pct: number | null; public_pct: number | null }[];
   price: {
     date: string;
     close: number | null;
@@ -232,6 +233,15 @@ export interface Position {
   health: Observation[];
   action: SuggestedAction;
   figures: Figures | null;
+  ownership: Ownership | null;
+}
+
+export interface Ownership {
+  as_of: string;
+  promoter_pct: number | null;
+  public_pct: number | null;
+  promoter_prev_pct: number | null;
+  prev_as_of: string | null;
 }
 
 export interface Figures {
@@ -411,4 +421,13 @@ export interface MoversResponse {
   gainers: Mover[];
   losers: Mover[];
   sectors: { industry: string; median_pct: number; count: number; up: number }[];
+}
+
+export interface FlowsResponse {
+  as_of: string | null;
+  sessions: number;
+  latest: Record<string, { buy_cr: number | null; sell_cr: number | null; net_cr: number | null }>;
+  net_5d: Record<string, number | null>;
+  net_20d: Record<string, number | null>;
+  days: { date: string; FII: number | null; DII: number | null }[];
 }
