@@ -88,3 +88,46 @@ def test_lots_without_a_date_or_older_than_the_history_are_skipped_not_guessed()
     r = against_benchmark(lots, series, bench, D[4])
     assert r["lots_covered"] == 0 and r["lots_skipped"] == 2
     assert r["stocks_pct"] is None and r["ahead_by"] is None
+
+
+# --- splits the price file forgot to adjust for -------------------------------------------
+
+
+def test_a_normal_day_keeps_the_files_previous_close():
+    from financial_dashboard.portfolio.performance import adjusted_prev
+
+    assert adjusted_prev(100.0, 108.0) == 100.0
+    assert adjusted_prev(100.0, 82.0) == 100.0
+
+
+def test_an_unadjusted_split_is_read_off_the_jump():
+    """MCX, 2 January 2026: a 1:5 split, and NSE still sent the pre-split 10,989."""
+    from financial_dashboard.portfolio.performance import adjusted_prev
+
+    assert round(adjusted_prev(10989.0, 2216.0), 1) == 2197.8
+
+
+def test_a_consolidation_works_the_same_way_upwards():
+    from financial_dashboard.portfolio.performance import adjusted_prev
+
+    assert round(adjusted_prev(20.0, 195.0), 1) == 200.0  # ten shares became one
+
+
+def test_an_unexplained_gap_is_treated_as_a_flat_day_not_a_crash():
+    from financial_dashboard.portfolio.performance import adjusted_prev
+
+    assert adjusted_prev(100.0, 45.0) == 45.0  # 2.22 is neither a 1:2 nor a 2:5
+
+
+def test_the_series_stays_continuous_across_an_unadjusted_split():
+    from financial_dashboard.portfolio.performance import Bar, Series
+
+    bars = [
+        Bar(date(2026, 1, 1), 10989.0, 10900.0),
+        Bar(date(2026, 1, 2), 2216.0, 10989.0),  # the split, unadjusted in the file
+        Bar(date(2026, 1, 5), 2260.0, 2216.0),
+    ]
+    values = Series(bars).values
+    # yesterday's 10,989 is worth 2,197.8 in today's shares, not 10,989
+    assert round(values[0], 1) == 2197.8
+    assert round(values[0] / values[1] - 1, 3) == -0.008

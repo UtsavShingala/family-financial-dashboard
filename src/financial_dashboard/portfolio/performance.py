@@ -13,6 +13,32 @@ from datetime import date
 
 from financial_dashboard.portfolio.holdings import Lot
 
+# The EQ series cannot move more than 20% in a day, so a bigger jump is not a price move: it is
+# a split, a bonus or a consolidation that the file failed to adjust for. MCX split 1:5 on
+# 2 January 2026 and NSE still sent the pre-split PREV_CLOSE of 10,989 against a close of 2,216,
+# which chained backwards turned a rising stock into one "67% below its high".
+MAX_DAY_FACTOR = 1.3
+# what such an event is normally worth: 1:2, 2:5, 1:3 ... and the same the other way for a
+# consolidation, which is how the ratio is recovered when nobody tells us what happened
+NICE_RATIOS = (1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 10.0, 20.0, 50.0, 100.0)
+RATIO_TOLERANCE = 0.06
+
+
+def adjusted_prev(prev_close: float, close: float) -> float:
+    """Yesterday's price in today's share terms, when the file's own figure is pre-split.
+
+    The ratio is read off the jump itself and snapped to a normal one. If nothing fits, the day
+    is treated as flat: an unexplained gap is a worse answer than no move, because every rule
+    downstream reads the series as a price history.
+    """
+    factor = close / prev_close
+    if 1 / MAX_DAY_FACTOR <= factor <= MAX_DAY_FACTOR:
+        return prev_close
+    ratio = prev_close / close
+    candidates = [*NICE_RATIOS, *(1 / r for r in NICE_RATIOS)]
+    best = min(candidates, key=lambda r: abs(ratio / r - 1))
+    return prev_close / best if abs(ratio / best - 1) <= RATIO_TOLERANCE else close
+
 
 @dataclass(frozen=True)
 class Bar:
@@ -32,7 +58,7 @@ class Series:
             return
         self.values[-1] = bars[-1].close
         for k in range(len(bars) - 1, 0, -1):
-            prev = bars[k].prev_close or bars[k - 1].close
+            prev = adjusted_prev(bars[k].prev_close or bars[k - 1].close, bars[k].close)
             self.values[k - 1] = self.values[k] * prev / bars[k].close
 
     def __bool__(self) -> bool:
