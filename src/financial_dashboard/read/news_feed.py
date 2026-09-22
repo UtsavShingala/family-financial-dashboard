@@ -164,8 +164,19 @@ def words(title: str) -> set[str]:
 _MARKET_RELEVANT = re.compile(
     r"\b(econom\w*|market\w*|stocks?|trade|tariffs?|sanction\w*|oil|crude|gas|gold|fed|ecb|"
     r"rates?|inflation|dollar|rupee|yields?|bonds?|recession|gdp|exports?|imports?|war|"
-    r"missile|attack\w*|conflict|china|opec|imf|investors?|banks?|chips?|semiconductor\w*|"
-    r"supply chain|shipping|currency|debt|budget)\b",
+    r"missile|air ?strikes?|drones?|conflict|invasion|ceasefire|china|opec|imf|investors?|"
+    r"banks?|chips?|semiconductor\w*|supply chain|shipping|currency|debt|budget)\b",
+    re.I,
+)
+
+# Checked before the list above, because one market word is enough to let a story through and
+# American domestic news is full of them: welfare cheques mention "debt", a crime story mentioned
+# "attacks". None of it moves an Indian stock.
+_NOT_RELEVANT = re.compile(
+    r"\b(social security|medicare|medicaid|food stamps|snap benefits|irs refund|"
+    r"student loans?|dems|democrats?|republicans?|gop|congressman|senator|"
+    r"shooting|shot dead|murder|stabb\w*|arrested|teen|lottery|"
+    r"horoscope|zodiac|recipe|weight loss|celebrity|royal family)\b",
     re.I,
 )
 
@@ -176,6 +187,8 @@ def worth_showing(s: "Story", strict: bool = False) -> bool:
     decides: summaries of unrelated stories often mention "gas" or "market"."""
     if s.official or not (strict or s.topic == "World"):
         return True
+    if _NOT_RELEVANT.search(s.title):
+        return False
     return bool(_MARKET_RELEVANT.search(s.title))
 
 

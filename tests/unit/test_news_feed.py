@@ -118,6 +118,32 @@ def test_world_news_must_touch_the_market_to_be_shown():
     assert worth_showing(home)  # the relevance test applies to World only
 
 
+def test_american_domestic_news_is_dropped_even_when_it_says_a_market_word():
+    """One market word is enough to pass, and US welfare and crime stories are full of them."""
+    from financial_dashboard.read.news_feed import worth_showing
+
+    for title in (
+        "Social Security payment Sept 23: who gets paid this week",
+        "What happens when a Social Security payment turns into a $20,000 debt",
+        "Gill erupts at Dems after immigrant attacks Maryland teen",
+    ):
+        s = story(title, "et-world")
+        s.topic = "World"
+        assert not worth_showing(s), title
+
+
+def test_war_and_trade_still_get_through():
+    from financial_dashboard.read.news_feed import worth_showing
+
+    for title in (
+        "Israel strikes Iranian missile site as oil jumps 4%",
+        "China curbs rare earth exports to the US",
+    ):
+        s = story(title, "et-world")
+        s.topic = "World"
+        assert worth_showing(s), title
+
+
 def test_rbi_routine_operations_and_live_pages_are_noise():
     rbi_drop = "auction|money market operations|results? of|cut-?off|dated securit"
     assert is_noise("RBI to conduct Overnight Variable Rate Reverse Repo (VRRR) auction", rbi_drop)
