@@ -64,6 +64,21 @@ class IntradayBar(Base):
     fetched_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class IndexMember(Base, IngestedMixin):
+    """Which companies are in which NSE index, as of the last collection.
+
+    Rewritten whole on every run: a company that leaves the Nifty 50 must disappear from it, and
+    the lists are small enough that replacing them is simpler than working out the difference.
+    """
+
+    __tablename__ = "index_member"
+
+    index_key: Mapped[str] = mapped_column(String(20), primary_key=True)
+    isin: Mapped[str] = mapped_column(String(12), primary_key=True)
+    symbol: Mapped[str | None] = mapped_column(String(20), index=True)
+    as_of: Mapped[date | None] = mapped_column(Date)
+
+
 class Holiday(Base):
     __tablename__ = "holiday"
 

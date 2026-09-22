@@ -4,11 +4,11 @@ import logging
 from datetime import date, datetime, timedelta
 
 import polars as pl
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 
 from financial_dashboard.collect.amfi import nav as amfi_nav
 from financial_dashboard.collect.news import rss
-from financial_dashboard.collect.nse import eod, events, holidays, industry
+from financial_dashboard.collect.nse import eod, events, holidays, indices, industry
 from financial_dashboard.collect.yf import bars as yf_bars
 from financial_dashboard.core.time import IST, today_ist
 from financial_dashboard.db.models import (
@@ -17,6 +17,7 @@ from financial_dashboard.db.models import (
     CorporateAction,
     DailyBar,
     Holiday,
+    IndexMember,
     Instrument,
     IntradayBar,
     MfNav,
@@ -89,6 +90,23 @@ def collect_industries() -> dict:
         if rows:
             s.execute(update(Instrument), rows)
     return {"upserted": len(rows), "listed": len(by_isin)}
+
+
+def collect_index_members() -> dict:
+    """Which companies are in which NSE index. Each index's list is replaced whole, so a company
+    dropped from the Nifty 50 stops being in it here too."""
+    lists = indices.fetch_all()
+    today = today_ist()
+    counts = {}
+    with session() as s:
+        for key, members in lists.items():
+            s.execute(delete(IndexMember).where(IndexMember.index_key == key))
+            s.add_all(
+                IndexMember(index_key=key, isin=isin, symbol=sym, as_of=today)
+                for isin, sym in members.items()
+            )
+            counts[key] = len(members)
+    return {"indexes": len(counts), "members": counts}
 
 
 def collect_board_meetings(day: date | None = None) -> dict:

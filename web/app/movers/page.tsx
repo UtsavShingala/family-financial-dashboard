@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { CompanyAvatar } from "@/components/CompanyAvatar";
+import { ALL_INDEX, IndexPicker, useIndexes } from "@/components/IndexPicker";
 import { CardSkeletons, ErrorNote } from "@/components/States";
 import { Card, PageHeader, SectionTitle, segmentBtn, segmentWrap } from "@/components/ui";
 import { useApi } from "@/components/useApi";
@@ -66,7 +67,9 @@ function Board({ title, rows, aside }: { title: string; rows: Mover[]; aside?: R
 
 export default function MoversPage() {
   const [window, setWindow] = useState("1d");
-  const { data, error, loading, stale } = useApi<MoversResponse>(`/movers?window=${window}`);
+  const [index, setIndex] = useState(ALL_INDEX);
+  const indexes = useIndexes();
+  const { data, error, loading, stale } = useApi<MoversResponse>(`/movers?window=${window}&index=${index}`);
   const sectors = data?.sectors ?? [];
   const best = sectors.slice(0, 4);
   const worst = sectors.slice(-4).reverse();
@@ -78,7 +81,8 @@ export default function MoversPage() {
         subtitle="The biggest risers and fallers over a window, with the filing behind each one. Liquid stocks only, so the list is not penny stocks on circuit."
       />
 
-      <div className={segmentWrap}>
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+        <div className={segmentWrap}>
         {(data?.windows ?? []).map((w) => (
           <button
             key={w.key}
@@ -90,7 +94,9 @@ export default function MoversPage() {
           >
             {w.label}
           </button>
-        ))}
+          ))}
+        </div>
+        <IndexPicker value={index} onChange={setIndex} options={indexes} />
       </div>
 
       {error && <ErrorNote message={error} />}

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { ALL_INDEX, IndexPicker, useIndexes } from "@/components/IndexPicker";
 import { CardSkeletons, Empty, ErrorNote } from "@/components/States";
 import { Card, Chip, PageHeader, SectionTitle, segmentBtn, segmentWrap } from "@/components/ui";
 import { useApi } from "@/components/useApi";
@@ -53,8 +54,10 @@ function DayHeader({ date, daysAway, count }: { date: string; daysAway: number; 
 
 export default function CalendarPage() {
   const [resultsOnly, setResultsOnly] = useState(true);
+  const [index, setIndex] = useState(ALL_INDEX);
+  const indexes = useIndexes();
   const { data, error, loading, stale } = useApi<ResultsResponse>(
-    `/results${qs({ days: 14, results_only: resultsOnly })}`,
+    `/results${qs({ days: 14, results_only: resultsOnly, index })}`,
   );
 
   const meetingDays = groupBy(data?.meetings ?? [], (m) => m.meeting_date).map(
@@ -68,6 +71,7 @@ export default function CalendarPage() {
         title="Calendar"
         subtitle="The next 14 days. Companies must tell the exchange in advance when their board meets, and results days are when prices move most."
       >
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
         <div className={segmentWrap} role="group" aria-label="Which meetings">
           {[
             { v: true, label: "Results only" },
@@ -83,6 +87,8 @@ export default function CalendarPage() {
               {o.label}
             </button>
           ))}
+        </div>
+        <IndexPicker value={index} onChange={setIndex} options={indexes} />
         </div>
       </PageHeader>
 

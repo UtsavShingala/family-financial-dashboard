@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { controlClass, segmentBtn, segmentWrap } from "@/components/ui";
 import { price, shortDate } from "@/lib/format";
 import type { Bar } from "@/lib/types";
 
@@ -160,6 +161,96 @@ export function PriceChart({ bars }: { bars: Bar[] }) {
           </table>
         </div>
       </details>
+    </div>
+  );
+}
+
+// --- range control -------------------------------------------------------------------------
+// The page already holds about a year of closes, so a range is a slice of what is in hand: no
+// second request, and switching is instant. "Custom" is two dates over the same data.
+
+const RANGES: { v: string; label: string; days: number | null }[] = [
+  { v: "1w", label: "1W", days: 7 },
+  { v: "1m", label: "1M", days: 30 },
+  { v: "3m", label: "3M", days: 91 },
+  { v: "6m", label: "6M", days: 182 },
+  { v: "1y", label: "1Y", days: 365 },
+  { v: "custom", label: "Custom", days: null },
+];
+
+function daysAgo(last: string, days: number): string {
+  const d = new Date(`${last}T00:00:00`);
+  d.setDate(d.getDate() - days);
+  return d.toISOString().slice(0, 10);
+}
+
+/** The chart with its own period buttons, and the move over whatever period is showing. */
+export function PriceChartPanel({ bars }: { bars: Bar[] }) {
+  const [range, setRange] = useState("6m");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+
+  const first = bars[0]?.date ?? "";
+  const last = bars[bars.length - 1]?.date ?? "";
+  const chosen = RANGES.find((r) => r.v === range) ?? RANGES[3];
+  const start = range === "custom" ? from || first : daysAgo(last, chosen.days ?? 182);
+  const end = range === "custom" ? to || last : last;
+  const shown = bars.filter((b) => b.date >= start && b.date <= end);
+
+  const closes = shown.filter((b) => b.close !== null);
+  const move =
+    closes.length > 1 && closes[0].close ? (closes[closes.length - 1].close! / closes[0].close! - 1) * 100 : null;
+
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <div className={segmentWrap} role="group" aria-label="Chart period">
+          {RANGES.map((r) => (
+            <button
+              key={r.v}
+              type="button"
+              aria-pressed={range === r.v}
+              onClick={() => setRange(r.v)}
+              className={segmentBtn(range === r.v)}
+            >
+              {r.label}
+            </button>
+          ))}
+        </div>
+        {range === "custom" && (
+          <div className="flex items-center gap-2">
+            <input
+              type="date"
+              value={from || first}
+              min={first}
+              max={to || last}
+              onChange={(e) => setFrom(e.target.value)}
+              aria-label="From"
+              className={controlClass}
+            />
+            <span className="t-meta">to</span>
+            <input
+              type="date"
+              value={to || last}
+              min={from || first}
+              max={last}
+              onChange={(e) => setTo(e.target.value)}
+              aria-label="To"
+              className={controlClass}
+            />
+          </div>
+        )}
+        {move !== null && (
+          <span className="t-meta">
+            <span className={`font-bold tabular-nums ${move > 0 ? "text-up" : move < 0 ? "text-down" : ""}`}>
+              {move > 0 ? "+" : ""}
+              {move.toFixed(1)}%
+            </span>{" "}
+            over {shown.length} sessions
+          </span>
+        )}
+      </div>
+      <PriceChart bars={shown} />
     </div>
   );
 }

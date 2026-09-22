@@ -16,9 +16,17 @@ from financial_dashboard.read import (
     news_feed,
     search,
     stock,
+    universe,
 )
 
 router = APIRouter(prefix="/api", tags=["data"], dependencies=[Depends(require_user)])
+
+
+def _check_index(key: str | None) -> None:
+    """One shared filter across the list pages, so a typo fails loudly instead of silently
+    showing everything."""
+    if not universe.is_valid(key):
+        raise HTTPException(status_code=400, detail=f"unknown index {key!r}")
 
 
 @router.get("/home")
@@ -37,15 +45,23 @@ def news(
     return news_feed.feed(hours=hours, topic=topic or None, sector=sector or None)
 
 
+@router.get("/indexes")
+def indexes() -> dict:
+    """The index filter's options, shared by every list page."""
+    return {"indexes": universe.choices()}
+
+
 @router.get("/movers")
 def movers_page(
     window: str = Query("1d"),
     limit: int = Query(movers.LIMIT, ge=5, le=50),
+    index: str | None = None,
 ) -> dict:
     """Best and worst performing stocks over a window, with the filing behind each one."""
     if window not in movers.WINDOWS:
         raise HTTPException(status_code=400, detail=f"window must be one of {list(movers.WINDOWS)}")
-    return movers.leaders(window=window, limit=limit)
+    _check_index(index)
+    return movers.leaders(window=window, limit=limit, index=index)
 
 
 @router.get("/today")
@@ -54,10 +70,17 @@ def today(
     type: str | None = None,
     revisions: bool = False,
     mainboard: bool = False,
+    index: str | None = None,
 ) -> dict:
+    _check_index(index)
     d = day or today_ist()
     rows = events.events(
-        d, d, event_type=type, include_revisions=revisions, mainboard_only=mainboard
+        d,
+        d,
+        event_type=type,
+        include_revisions=revisions,
+        mainboard_only=mainboard,
+        isins=universe.isins(index),
     )
     return {"day": d.isoformat(), "count": len(rows), "events": rows}
 
@@ -69,11 +92,15 @@ def week(
     mainboard: bool = True,
     limit: int = Query(40, ge=1, le=200),
     end: date | None = None,
+    index: str | None = None,
 ) -> dict:
     """The 'worth a look' list: most material filings of the last N days, mainboard by default."""
+    _check_index(index)
     e = end or today_ist()
     s = e - timedelta(days=days - 1)
-    rows = events.events(s, e, event_type=type, mainboard_only=mainboard, limit=limit)
+    rows = events.events(
+        s, e, event_type=type, mainboard_only=mainboard, limit=limit, isins=universe.isins(index)
+    )
     return {"from": s.isoformat(), "to": e.isoformat(), "count": len(rows), "events": rows}
 
 
@@ -86,8 +113,18 @@ def stock_page(symbol: str) -> dict:
 
 
 @router.get("/results")
-def results(days: int = Query(14, ge=1, le=60), results_only: bool = False) -> dict:
-    return calendar.upcoming(days=days, results_only=results_only)
+def results(
+    days: int = Query(14, ge=1, le=60),
+    results_only: bool = False,
+    index: str | None = None,
+) -> dict:
+    _check_index(index)
+    return calendar.upcoming(
+        days=days,
+        results_only=results_only,
+        isins=universe.isins(index),
+        symbols=universe.symbols(index),
+    )
 
 
 @router.get("/search")

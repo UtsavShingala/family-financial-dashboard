@@ -3,6 +3,7 @@
 import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { EventFilters } from "@/components/EventFilters";
+import { ALL_INDEX, IndexPicker, useIndexes } from "@/components/IndexPicker";
 import { EventList } from "@/components/EventList";
 import { ChevronLeft, ChevronRight } from "@/components/Icons";
 import { Loading } from "@/components/States";
@@ -38,10 +39,12 @@ function Filings() {
   const [day, setDay] = useState(today);
   const [type, setType] = useState("");
   const [mainboard, setMainboard] = useState(true);
+  const [index, setIndex] = useState(ALL_INDEX);
+  const indexes = useIndexes();
   const path =
     range === "1"
-      ? `/today${qs({ day, type, mainboard })}`
-      : `/week${qs({ days: Number(range), type, mainboard, limit: 60 })}`;
+      ? `/today${qs({ day, type, mainboard, index })}`
+      : `/week${qs({ days: Number(range), type, mainboard, limit: 60, index })}`;
   const state = useApi<EventsResponse>(path);
   const { data } = state;
 
@@ -90,6 +93,7 @@ function Filings() {
             </button>
           ))}
         </div>
+        <IndexPicker value={index} onChange={setIndex} options={indexes} />
       </EventFilters>
 
       <EventList

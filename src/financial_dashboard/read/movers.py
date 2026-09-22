@@ -19,6 +19,7 @@ from financial_dashboard.core.time import today_ist
 from financial_dashboard.db.models import Holding, Instrument
 from financial_dashboard.db.session import session
 from financial_dashboard.read import events as events_read
+from financial_dashboard.read import universe
 
 # key -> (label, calendar days back)
 WINDOWS: dict[str, tuple[str, int]] = {
@@ -147,17 +148,17 @@ def windows(first_day: date | None, last_day: date | None) -> list[dict]:
     ]
 
 
-def leaders(window: str = "1d", limit: int = LIMIT) -> dict:
-    key = (window, limit)
+def leaders(window: str = "1d", limit: int = LIMIT, index: str | None = None) -> dict:
+    key = (window, limit, index or universe.ALL)
     hit = _cache.get(key)
     if hit and time.monotonic() - hit[0] < CACHE_S:
         return hit[1]
-    out = _leaders(window, limit)
+    out = _leaders(window, limit, index)
     _cache[key] = (time.monotonic(), out)
     return out
 
 
-def _leaders(window: str, limit: int) -> dict:
+def _leaders(window: str, limit: int, index: str | None = None) -> dict:
     label, days = WINDOWS.get(window, WINDOWS["1d"])
     with session() as s:
         span = s.execute(text("SELECT min(date), max(date) FROM daily_bar")).one()
@@ -166,6 +167,8 @@ def _leaders(window: str, limit: int) -> dict:
             return {
                 "window": window,
                 "label": label,
+                "index": index or universe.ALL,
+                "indexes": universe.choices(),
                 "windows": windows(None, None),
                 "gainers": [],
                 "losers": [],
@@ -190,6 +193,9 @@ def _leaders(window: str, limit: int) -> dict:
         ).all()
         held = _held_isins(s)
 
+    members = universe.isins(index)
+    if members is not None:
+        rows = [r for r in rows if r.isin in members]
     set_aside = sum(1 for r in rows if r.suspect)
     ranked = sorted((_row(r, held) for r in rows if not r.suspect), key=lambda x: -x["pct"])
     gainers, losers = ranked[:limit], ranked[-limit:][::-1]
@@ -200,6 +206,9 @@ def _leaders(window: str, limit: int) -> dict:
     return {
         "window": window,
         "label": label,
+        "index": index or universe.ALL,
+        "index_label": universe.label(index),
+        "indexes": universe.choices(),
         "windows": windows(first_day, last_day),
         "from": (sessions[0] if sessions else start).isoformat(),
         "to": end.isoformat(),
