@@ -16,11 +16,13 @@ from datetime import date, timedelta
 
 from sqlalchemy import select
 
+from financial_dashboard.collect.bse import eod as bse_eod
 from financial_dashboard.collect.nse import eod
 from financial_dashboard.collect.nse.client import NseClient
+from financial_dashboard.core.http import Client
 from financial_dashboard.core.settings import settings
 from financial_dashboard.core.time import today_ist
-from financial_dashboard.db.models import DailyBar, Instrument
+from financial_dashboard.db.models import BseDailyBar, DailyBar, Instrument
 from financial_dashboard.db.session import session, upsert
 
 log = logging.getLogger(__name__)
@@ -129,5 +131,69 @@ def backfill_prices(
         "closed_days": closed,
         "failed_days": ",".join(failed),
         "upserted": rows_total,
+        "note": note,
+    }
+
+
+def backfill_bse(
+    days_back: int = 370,
+    max_days: int | None = None,
+    pause_s: float = 3.0,
+    sleep: Callable[[float], None] = time.sleep,
+) -> dict:
+    """The same, one BSE bhavcopy per past trading day, for the companies NSE does not list.
+
+    The days to fetch are the days NSE already has prices for, because those are the sessions
+    the market was open; BSE's own no-file days then need no separate list. Only BSE-only
+    companies are kept, so the file's other 3,000 rows are read and dropped.
+    """
+    from financial_dashboard.jobs.collect import bse_only_isins
+
+    today = today_ist()
+    with session() as s:
+        sessions = set(s.scalars(select(DailyBar.date).distinct()))
+        have = set(s.scalars(select(BseDailyBar.date).distinct()))
+        wanted = bse_only_isins(s)
+    todo = [d for d in sorted(sessions - have, reverse=True) if (today - d).days <= days_back]
+    if max_days is not None:
+        todo = todo[:max_days]
+    log.info("bse backfill: %d days to fetch, %.0f s apart", len(todo), pause_s)
+
+    loaded = missing = rows_total = 0
+    failed: list[str] = []
+    note = ""
+    fails_in_a_row = 0
+    client = Client(referer=bse_eod.REFERER)
+    try:
+        for n, day in enumerate(todo):
+            if n:
+                sleep(pause_s)
+            try:
+                data = bse_eod.fetch(day, client)
+                if data is None:
+                    missing += 1
+                    continue
+                rows = [r for r in bse_eod.parse(data, day) if r["isin"] in wanted]
+                with session() as s:
+                    rows_total += upsert(s, BseDailyBar, rows, ["scrip_cd", "date"])
+                loaded += 1
+                log.info("bse backfill: %s loaded (%d of %d)", day, n + 1, len(todo))
+            except Exception:  # one bad day must not end a run that takes an hour
+                log.exception("bse backfill: %s failed, moving on", day)
+                failed.append(day.isoformat())
+                fails_in_a_row += 1
+                if fails_in_a_row >= MAX_FAILS_IN_A_ROW:
+                    note = f"stopped: {fails_in_a_row} days failed in a row at {day}"
+                    break
+            else:
+                fails_in_a_row = 0
+    finally:
+        client.close()
+    return {
+        "planned": len(todo),
+        "loaded_days": loaded,
+        "no_file_days": missing,
+        "rows": rows_total,
+        "failed_days": ",".join(failed),
         "note": note,
     }

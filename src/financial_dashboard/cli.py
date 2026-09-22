@@ -19,6 +19,7 @@ COLLECTORS = (
     "fundamentals",
     "fundamentals_wide",
     "eod",
+    "bse_eod",
     "holidays",
     "board_meetings",
     "corporate_actions",
@@ -184,6 +185,19 @@ def backfill_prices(
     from financial_dashboard.jobs.runner import run_job
 
     typer.echo(run_job("backfill_prices", run, days_back, max_days, pause))
+
+
+@app.command("backfill-bse")
+def backfill_bse(
+    days_back: int = typer.Option(370, help="how far back to go, in calendar days"),
+    max_days: int = typer.Option(None, help="stop after this many days (for a trial run)"),
+    pause: float = typer.Option(3.0, help="seconds to wait between days"),
+) -> None:
+    """Load past BSE daily prices for the companies NSE does not list."""
+    from financial_dashboard.jobs.backfill import backfill_bse as run
+    from financial_dashboard.jobs.runner import run_job
+
+    typer.echo(run_job("backfill_bse", run, days_back, max_days, pause))
 
 
 @app.command()

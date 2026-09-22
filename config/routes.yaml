@@ -25,5 +25,6 @@ bse:
   scrip_master: https://api.bseindia.com/BseIndiaAPI/api/ListofScripData/w?Group=&Scripcode=&industry=&segment=Equity&status=Active
   header: https://api.bseindia.com/BseIndiaAPI/api/ComHeadernew/w          # P/E, EPS, P/B, ROE, margins
   trading: https://api.bseindia.com/BseIndiaAPI/api/StockTrading/w        # market cap
+  bhavcopy: https://www.bseindia.com/download/BhavCopy/Equity/BhavCopy_BSE_CM_0_0_0_{yyyymmdd}_F_0000.CSV
   pdf_live: https://www.bseindia.com/xml-data/corpfiling/AttachLive/
   pdf_his: https://www.bseindia.com/xml-data/corpfiling/AttachHis/

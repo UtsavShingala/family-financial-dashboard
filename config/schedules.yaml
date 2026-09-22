@@ -11,6 +11,8 @@ jobs:
   shareholding:       { job: shareholding,        cron: "30 9 * * sun" }             # promoter vs public, filed quarterly
   fundamentals_wide:  { job: fundamentals_wide,   cron: "0 9 * * sun" }             # the Nifty 500, for industry comparison
   nse_eod:            { job: eod,                 cron: "30 19 * * mon-fri" }
+  bse_eod:            { job: bse_eod,             cron: "40 19 * * mon-fri" }       # BSE closes, for the companies NSE does not list
+  bse_eod_retry:      { job: bse_eod,             cron: "10 21 * * mon-fri" }
   nse_eod_retry:      { job: eod,                 cron: "0 21 * * mon-fri" }
   holidays:           { job: holidays,            cron: "0 7 1 * *" }
   board_meetings:     { job: board_meetings,      cron: "0 20 * * *" }

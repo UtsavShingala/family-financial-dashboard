@@ -17,7 +17,14 @@ from sqlalchemy import func, select, text
 
 from financial_dashboard.core.settings import settings
 from financial_dashboard.core.time import today_ist
-from financial_dashboard.db.models import Announcement, DailyBar, Holding, Instrument, JobRun
+from financial_dashboard.db.models import (
+    Announcement,
+    BseDailyBar,
+    DailyBar,
+    Holding,
+    Instrument,
+    JobRun,
+)
 from financial_dashboard.db.session import session
 
 OK, WARN, FAIL = "ok", "warn", "fail"
@@ -187,7 +194,8 @@ def check_holdings_priced(stale: list[str], held: int) -> Finding:
         "holdings_priced",
         WARN,
         title,
-        f"No recent NSE price for: {', '.join(stale[:8])}. They are left out of value and profit.",
+        f"No recent price on either exchange for: {', '.join(stale[:8])}. "
+        "They are left out of value and profit.",
     )
 
 
@@ -262,10 +270,25 @@ def run_checks() -> list[Finding]:
                 .distinct()
             )
         )
+        # a company NSE does not list is priced from BSE instead, and counts as priced here
+        priced_bse = set(
+            s.scalars(
+                select(BseDailyBar.isin)
+                .where(
+                    BseDailyBar.isin.in_([h.isin for h in held]),
+                    BseDailyBar.date >= fresh_from,
+                )
+                .distinct()
+            )
+        )
 
     dumps = sorted((settings.data_dir / "backup").glob("*.dump"), key=lambda p: p.stat().st_mtime)
     age = (datetime.now().timestamp() - dumps[-1].stat().st_mtime) / 3600 if dumps else None
-    stale = [h.nse_symbol or h.name for h in held if h.nse_symbol not in priced]
+    stale = [
+        h.nse_symbol or h.name
+        for h in held
+        if h.nse_symbol not in priced and h.isin not in priced_bse
+    ]
 
     return [
         check_jobs(latest, datetime.now(UTC)),

@@ -341,7 +341,7 @@ export default function PortfolioPage() {
               {t.unpriced_positions > 0 && (
                 <p className="t-meta">
                   {t.unpriced_positions} holding{t.unpriced_positions === 1 ? "" : "s"} costing {rupees(t.unpriced_invested)}{" "}
-                  {t.unpriced_positions === 1 ? "is" : "are"} not listed on NSE, so we have no price. They are left out of
+                  {t.unpriced_positions === 1 ? "has" : "have"} no price on either exchange yet. They are left out of
                   “Worth today” and profit, not counted as zero.
                 </p>
               )}

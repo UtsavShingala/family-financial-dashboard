@@ -8,6 +8,7 @@ import polars as pl
 from sqlalchemy import delete, select, update
 
 from financial_dashboard.collect.amfi import nav as amfi_nav
+from financial_dashboard.collect.bse import eod as bse_eod
 from financial_dashboard.collect.bse import fundamentals
 from financial_dashboard.collect.news import rss
 from financial_dashboard.collect.nse import (
@@ -25,6 +26,7 @@ from financial_dashboard.core.http import Client
 from financial_dashboard.core.time import IST, today_ist
 from financial_dashboard.db.models import (
     BoardMeeting,
+    BseDailyBar,
     BulkBlockDeal,
     CorporateAction,
     DailyBar,
@@ -95,6 +97,32 @@ def collect_eod(day: date | None = None) -> dict:
     with session() as s:
         n = upsert(s, DailyBar, rows, ["symbol", "date"])
     return {"upserted": n, "date": day.isoformat()}
+
+
+def bse_only_isins(s) -> set[str]:
+    """Companies we know that NSE does not list. Everything else already has an NSE price, and
+    storing both would double the price table to say the same thing twice."""
+    return set(
+        s.scalars(select(Instrument.isin).where(Instrument.nse_symbol.is_(None))).all()
+    ) | set(s.scalars(select(Holding.isin)).all())
+
+
+def collect_bse_eod(day: date | None = None) -> dict:
+    """BSE's closing prices for the day, kept for the companies NSE does not list.
+
+    Five of the family's holdings are BSE-only, and a company with no price is silently left out
+    of what the portfolio is worth, out of profit, and out of every rule that reads a price.
+    """
+    day = day or today_ist()
+    data = bse_eod.fetch(day)
+    if data is None:
+        return {"upserted": 0, "note": "not published", "date": day.isoformat()}
+    parsed = bse_eod.parse(data, day)
+    with session() as s:
+        wanted = bse_only_isins(s)
+        rows = [r for r in parsed if r["isin"] in wanted]
+        n = upsert(s, BseDailyBar, rows, ["scrip_cd", "date"])
+    return {"upserted": n, "in_file": len(parsed), "date": day.isoformat()}
 
 
 def collect_industries() -> dict:

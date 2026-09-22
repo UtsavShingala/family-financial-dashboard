@@ -11,6 +11,7 @@ from financial_dashboard.db.models import (
     AnnouncementExtract,
     AnnouncementScore,
     BoardMeeting,
+    BseDailyBar,
     BulkBlockDeal,
     DailyBar,
     Fundamental,
@@ -34,15 +35,22 @@ from financial_dashboard.read.events import display_symbol
 from financial_dashboard.read.stock import cap_bucket
 
 
-def _quote(s, nse_symbol: str | None) -> Quote | None:
-    if not nse_symbol:
-        return None
-    bars = s.execute(
-        select(DailyBar.date, DailyBar.close)
-        .where(DailyBar.symbol == nse_symbol, DailyBar.close.is_not(None))
-        .order_by(DailyBar.date.desc())
-        .limit(2)
-    ).all()
+def _quote(s, i: Instrument) -> Quote | None:
+    """The last two closes: NSE where the company lists there, BSE where it does not."""
+    if i.nse_symbol:
+        bars = s.execute(
+            select(DailyBar.date, DailyBar.close)
+            .where(DailyBar.symbol == i.nse_symbol, DailyBar.close.is_not(None))
+            .order_by(DailyBar.date.desc())
+            .limit(2)
+        ).all()
+    else:
+        bars = s.execute(
+            select(BseDailyBar.date, BseDailyBar.close)
+            .where(BseDailyBar.isin == i.isin, BseDailyBar.close.is_not(None))
+            .order_by(BseDailyBar.date.desc())
+            .limit(2)
+        ).all()
     if not bars:
         return None
     return Quote(
@@ -120,7 +128,7 @@ def portfolio(owner: str | None = None) -> dict:
 
         positions = []
         for i, lots in by_isin.values():
-            p = position(lots, _quote(s, i.nse_symbol))
+            p = position(lots, _quote(s, i))
             p.update(
                 isin=i.isin,
                 symbol=display_symbol(i),
@@ -197,6 +205,21 @@ BENCHMARK_NAME = "Nifty 50 index fund (NIFTYBEES)"
 PERIODS = (("1w", 7), ("1m", 30), ("3m", 91), ("6m", 182), ("1y", 365))
 
 
+def _bse_series(s, isin: str) -> Series:
+    """The same, from BSE, for a company NSE does not list."""
+    rows = s.execute(
+        select(BseDailyBar.date, BseDailyBar.close, BseDailyBar.prev_close)
+        .where(BseDailyBar.isin == isin, BseDailyBar.close.is_not(None))
+        .order_by(BseDailyBar.date)
+    ).all()
+    return Series([Bar(r.date, r.close, r.prev_close) for r in rows])
+
+
+def series_for(s, i: Instrument) -> Series:
+    """One company's price history, from whichever exchange lists it."""
+    return _series(s, i.nse_symbol) if i.nse_symbol else _bse_series(s, i.isin)
+
+
 def _series(s, symbol: str) -> Series:
     rows = s.execute(
         select(DailyBar.date, DailyBar.close, DailyBar.prev_close)
@@ -215,8 +238,7 @@ def performance(owner: str | None = None) -> dict:
         if owner:
             rows = [(h, i) for h, i in rows if h.owner == owner]
         lots = [Lot(h.id, h.isin, h.qty, h.buy_price, h.owner, h.buy_date, h.note) for h, _ in rows]
-        symbols = {i.isin: i.nse_symbol for _, i in rows if i.nse_symbol}
-        series = {isin: _series(s, sym) for isin, sym in symbols.items()}
+        series = {i.isin: series_for(s, i) for _, i in rows}
         bench = _series(s, BENCHMARK_SYMBOL)
 
     series = {k: v for k, v in series.items() if v}
@@ -268,7 +290,7 @@ def _facts(
     held_by: list[Shareholding] | None = None,
 ) -> HoldingFacts:
     """Gather what the health rules need for one company. Small, indexed queries only."""
-    series = _series(s, i.nse_symbol) if i.nse_symbol else Series([])
+    series = series_for(s, i)
 
     match = [BoardMeeting.isin == i.isin]
     if i.nse_symbol:

@@ -50,6 +50,31 @@ class DailyBar(Base, IngestedMixin):
     deliv_pct: Mapped[float | None] = mapped_column(Float)
 
 
+class BseDailyBar(Base, IngestedMixin):
+    """Closing prices from BSE's UDiFF bhavcopy, for companies NSE does not list.
+
+    Kept apart from daily_bar rather than mixed into it: that table is keyed by NSE symbol, and
+    the same ticker can mean a different company on the two exchanges.
+    """
+
+    __tablename__ = "bse_daily_bar"
+
+    scrip_cd: Mapped[str] = mapped_column(String(10), primary_key=True)
+    date: Mapped[date] = mapped_column(Date, primary_key=True)
+    isin: Mapped[str | None] = mapped_column(String(12), index=True)
+    symbol: Mapped[str | None] = mapped_column(String(20), index=True)
+    series: Mapped[str | None] = mapped_column(String(3))
+    open: Mapped[float | None] = mapped_column(Float)
+    high: Mapped[float | None] = mapped_column(Float)
+    low: Mapped[float | None] = mapped_column(Float)
+    close: Mapped[float | None] = mapped_column(Float)
+    last: Mapped[float | None] = mapped_column(Float)
+    prev_close: Mapped[float | None] = mapped_column(Float)
+    volume: Mapped[float | None] = mapped_column(Float)
+    turnover: Mapped[float | None] = mapped_column(Float)
+    trades: Mapped[float | None] = mapped_column(Float)
+
+
 class IntradayBar(Base):
     __tablename__ = "intraday_bar"
 

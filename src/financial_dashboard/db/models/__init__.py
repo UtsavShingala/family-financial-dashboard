@@ -10,6 +10,7 @@ from financial_dashboard.db.models.filings import (
 )
 from financial_dashboard.db.models.market import (
     BoardMeeting,
+    BseDailyBar,
     BulkBlockDeal,
     CorporateAction,
     DailyBar,
@@ -31,6 +32,7 @@ __all__ = [
     "AnnouncementScore",
     "Base",
     "BoardMeeting",
+    "BseDailyBar",
     "BulkBlockDeal",
     "CorporateAction",
     "DailyBar",

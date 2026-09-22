@@ -9,6 +9,7 @@ from financial_dashboard.core.time import today_ist
 from financial_dashboard.db.models import (
     Announcement,
     BoardMeeting,
+    BseDailyBar,
     BulkBlockDeal,
     CorporateAction,
     DailyBar,
@@ -44,7 +45,7 @@ def plain_line(i: Instrument) -> str:
     elif i.bse_group:
         parts.append(f"BSE group {i.bse_group}")
     if not i.nse_symbol:
-        parts.append("not on NSE, so no price data here")
+        parts.append("listed on BSE only, so prices here are BSE's")
     return ", ".join(parts)
 
 
@@ -146,6 +147,38 @@ def _figures(s, i: Instrument) -> dict | None:
     }
 
 
+def _bars(s, i: Instrument) -> list[dict]:
+    """A year of closes for the chart, from NSE where the company lists there and from BSE where
+    it does not. BSE's file has no delivery share or average price, so those stay empty."""
+    if i.nse_symbol:
+        rows = s.scalars(
+            select(DailyBar)
+            .where(DailyBar.symbol == i.nse_symbol)
+            .order_by(DailyBar.date.desc())
+            .limit(260)
+        ).all()
+    else:
+        rows = s.scalars(
+            select(BseDailyBar)
+            .where(BseDailyBar.isin == i.isin)
+            .order_by(BseDailyBar.date.desc())
+            .limit(260)
+        ).all()
+    return [
+        {
+            "date": b.date.isoformat(),
+            "open": b.open,
+            "high": b.high,
+            "low": b.low,
+            "close": b.close,
+            "vwap": getattr(b, "vwap", None),
+            "volume": b.volume,
+            "deliv_pct": getattr(b, "deliv_pct", None),
+        }
+        for b in reversed(rows)
+    ]
+
+
 def _ownership(s, i: Instrument) -> list[dict]:
     """Who owned the company at each of the last filed quarters, oldest first."""
     rows = s.scalars(
@@ -170,27 +203,7 @@ def stock_page(symbol: str, filings_limit: int = 60) -> dict | None:
         i = find_instrument(s, symbol)
         if i is None:
             return None
-        bars: list[dict] = []
-        if i.nse_symbol:
-            rows = s.scalars(
-                select(DailyBar)
-                .where(DailyBar.symbol == i.nse_symbol)
-                .order_by(DailyBar.date.desc())
-                .limit(260)
-            ).all()
-            bars = [
-                {
-                    "date": b.date.isoformat(),
-                    "open": b.open,
-                    "high": b.high,
-                    "low": b.low,
-                    "close": b.close,
-                    "vwap": b.vwap,
-                    "volume": b.volume,
-                    "deliv_pct": b.deliv_pct,
-                }
-                for b in reversed(rows)
-            ]
+        bars = _bars(s, i)
         calc = MoveCalculator(s)
         q = (
             _base_query()
