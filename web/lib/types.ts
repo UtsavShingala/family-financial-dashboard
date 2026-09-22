@@ -366,3 +366,33 @@ export interface NewsResponse {
   latest: NewsStory[];
   sources: { name: string; topic: string | null; official: boolean }[];
 }
+
+export interface Mover {
+  symbol: string;
+  isin: string | null;
+  name: string;
+  industry: string | null;
+  pct: number;
+  close: number | null;
+  turnover_cr: number;
+  deliv_pct: number | null;
+  sessions: number;
+  held: boolean;
+  news: FilingEvent | null;
+}
+
+export interface MoversResponse {
+  window: string;
+  label: string;
+  windows: { key: string; label: string; days: number; available: boolean }[];
+  from: string;
+  to: string;
+  sessions: number;
+  universe: number;
+  set_aside: number;
+  min_turnover_cr: number;
+  news_days: number;
+  gainers: Mover[];
+  losers: Mover[];
+  sectors: { industry: string; median_pct: number; count: number; up: number }[];
+}

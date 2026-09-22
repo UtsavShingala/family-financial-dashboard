@@ -7,7 +7,16 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from financial_dashboard.api.auth import require_user
 from financial_dashboard.classify.stage1 import event_types
 from financial_dashboard.core.time import today_ist
-from financial_dashboard.read import calendar, events, health, home, news_feed, search, stock
+from financial_dashboard.read import (
+    calendar,
+    events,
+    health,
+    home,
+    movers,
+    news_feed,
+    search,
+    stock,
+)
 
 router = APIRouter(prefix="/api", tags=["data"], dependencies=[Depends(require_user)])
 
@@ -26,6 +35,17 @@ def news(
 ) -> dict:
     """Headlines merged across outlets, the sectors they touch, and the market signals in them."""
     return news_feed.feed(hours=hours, topic=topic or None, sector=sector or None)
+
+
+@router.get("/movers")
+def movers_page(
+    window: str = Query("1d"),
+    limit: int = Query(movers.LIMIT, ge=5, le=50),
+) -> dict:
+    """Best and worst performing stocks over a window, with the filing behind each one."""
+    if window not in movers.WINDOWS:
+        raise HTTPException(status_code=400, detail=f"window must be one of {list(movers.WINDOWS)}")
+    return movers.leaders(window=window, limit=limit)
 
 
 @router.get("/today")

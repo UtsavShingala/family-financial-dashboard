@@ -146,6 +146,11 @@ export const Activity = (p: P) => (
     <path d="M3 12h4l2.5-6 5 12 2.5-6h4" />
   </Svg>
 );
+export const TrendingUp = (p: P) => (
+  <Svg {...p}>
+    <path d="M3 17l6-6 4 4 8-8M15 7h6v6" />
+  </Svg>
+);
 export const PanelLeft = (p: P) => (
   <Svg {...p}>
     <rect x="3" y="4" width="18" height="16" rx="2" />
