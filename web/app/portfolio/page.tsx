@@ -148,7 +148,7 @@ function PositionRow({
           <div className="t-overline md:hidden">Price now</div>
           <div className="text-[0.9375rem] font-semibold tabular-nums">{price(p.close)}</div>
           <div className={`text-[0.8125rem] font-medium tabular-nums ${toneText(p.day_change_pct)}`}>
-            {p.close === null ? <span className="t-meta font-normal">not on NSE</span> : `${pct(p.day_change_pct, 2)} today`}
+            {p.close === null ? <span className="t-meta font-normal">no price yet</span> : `${pct(p.day_change_pct, 2)} today`}
           </div>
         </div>
 
@@ -347,10 +347,14 @@ export default function PortfolioPage() {
               )}
 
               <Card className="overflow-hidden">
-                <div className={`t-overline hidden gap-x-6 border-b border-line bg-surface-2/60 px-6 py-3 md:grid ${COLS}`}>
+                {/* The gutters and padding must match PositionRow exactly, or the labels drift
+                    away from the numbers underneath them. */}
+                <div className={`t-overline hidden gap-x-5 border-b border-line bg-surface-2/60 px-5 py-3 sm:px-6 md:grid ${COLS}`}>
                   {SORT_COLUMNS.map((column) => (
-                    <div key={column[0].key} className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                      {column.map((c) => {
+                    // a column with two labels stacks them, because its two values are stacked:
+                    // "Shares" sits over "10 shares" and "Avg price" over "avg 338.24"
+                    <div key={column[0].key} className="flex min-w-0 flex-col items-start gap-y-0.5">
+                      {column.map((c, n) => {
                         const on = sort.key === c.key;
                         return (
                           <button
@@ -360,7 +364,9 @@ export default function PortfolioPage() {
                             title={`Sort by ${c.hint}`}
                             aria-pressed={on}
                             aria-label={`Sort by ${c.hint}${on ? (sort.desc ? ", largest first" : ", smallest first") : ""}`}
-                            className={`t-overline group flex items-center gap-1 text-left transition-colors hover:text-ink ${on ? "text-ink" : ""}`}
+                            className={`t-overline group flex max-w-full items-center gap-1 text-left transition-colors hover:text-ink ${
+                              on ? "text-ink" : n > 0 ? "opacity-75" : ""
+                            }`}
                           >
                             {c.label}
                             <span aria-hidden className={on ? "text-accent-ink" : "opacity-40 group-hover:opacity-100"}>
