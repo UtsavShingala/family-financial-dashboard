@@ -6,6 +6,8 @@ jobs:
   instruments:        { job: instruments,         cron: "30 8 * * mon-fri" }
   industries:         { job: industries,          cron: "40 8 * * mon" }            # NSE industry per company, weekly
   index_members:      { job: index_members,       cron: "45 8 * * mon" }            # who is in Nifty 50/500/..., weekly
+  fundamentals:       { job: fundamentals,        cron: "20 20 * * mon-fri" }       # P/E, EPS, ROE for holdings, after the close
+  fundamentals_wide:  { job: fundamentals_wide,   cron: "0 9 * * sun" }             # the Nifty 500, for industry comparison
   nse_eod:            { job: eod,                 cron: "30 19 * * mon-fri" }
   nse_eod_retry:      { job: eod,                 cron: "0 21 * * mon-fri" }
   holidays:           { job: holidays,            cron: "0 7 1 * *" }

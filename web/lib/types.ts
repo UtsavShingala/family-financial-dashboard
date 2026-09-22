@@ -102,6 +102,7 @@ export interface StockPage {
     cap_bucket: string | null;
     plain_line: string;
   };
+  figures: Figures | null;
   price: {
     date: string;
     close: number | null;
@@ -230,6 +231,21 @@ export interface Position {
   lots: Lot[];
   health: Observation[];
   action: SuggestedAction;
+  figures: Figures | null;
+}
+
+export interface Figures {
+  as_of: string;
+  basis: string | null;
+  eps: number | null;
+  pe: number | null;
+  pb: number | null;
+  roe: number | null;
+  opm: number | null;
+  npm: number | null;
+  mcap_cr: number | null;
+  industry_pe: number | null;
+  industry_n: number;
 }
 
 export interface SuggestedAction {

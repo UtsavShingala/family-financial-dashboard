@@ -2,20 +2,25 @@
 
 import logging
 from datetime import date, datetime, timedelta
+from time import sleep
 
 import polars as pl
 from sqlalchemy import delete, select, update
 
 from financial_dashboard.collect.amfi import nav as amfi_nav
+from financial_dashboard.collect.bse import fundamentals
 from financial_dashboard.collect.news import rss
 from financial_dashboard.collect.nse import eod, events, holidays, indices, industry
 from financial_dashboard.collect.yf import bars as yf_bars
+from financial_dashboard.core.http import Client
 from financial_dashboard.core.time import IST, today_ist
 from financial_dashboard.db.models import (
     BoardMeeting,
     BulkBlockDeal,
     CorporateAction,
     DailyBar,
+    Fundamental,
+    Holding,
     Holiday,
     IndexMember,
     Instrument,
@@ -27,6 +32,8 @@ from financial_dashboard.db.session import session, upsert
 from financial_dashboard.normalise import instruments as norm_instruments
 
 log = logging.getLogger(__name__)
+
+PAUSE_S = 0.3  # between BSE calls, which are made hundreds at a time
 
 
 def last_trading_day(before: date | None = None) -> date:
@@ -90,6 +97,47 @@ def collect_industries() -> dict:
         if rows:
             s.execute(update(Instrument), rows)
     return {"upserted": len(rows), "listed": len(by_isin)}
+
+
+def _fundamental_targets(s, wide: bool) -> list[tuple[str, str]]:
+    """(isin, BSE scrip code) to ask about: what the family holds, and - weekly - the Nifty 500,
+    which is what makes an industry comparison possible."""
+    q = select(Instrument.isin, Instrument.bse_scrip_cd).where(Instrument.bse_scrip_cd.is_not(None))
+    if wide:
+        q = q.join(IndexMember, IndexMember.isin == Instrument.isin).where(
+            IndexMember.index_key == "nifty500"
+        )
+    else:
+        q = q.join(Holding, Holding.isin == Instrument.isin)
+    return list(dict.fromkeys(s.execute(q).all()))
+
+
+def _collect_fundamentals(wide: bool) -> dict:
+    today = today_ist()
+    with session() as s:
+        targets = _fundamental_targets(s, wide)
+    rows, missing = [], 0
+    with Client(referer=fundamentals.REFERER) as c:
+        for isin, code in targets:
+            data = fundamentals.fetch(code, c)
+            if data is None or (data.get("pe") is None and data.get("eps") is None):
+                missing += 1
+                continue
+            rows.append({"isin": isin, "as_of": today} | data)
+            sleep(PAUSE_S)  # BSE is being asked hundreds of times; do not lean on it
+    with session() as s:
+        n = upsert(s, Fundamental, rows, ["isin", "as_of"])
+    return {"asked": len(targets), "stored": n, "no_figures": missing}
+
+
+def collect_fundamentals() -> dict:
+    """P/E and the rest for the family's own holdings. Daily."""
+    return _collect_fundamentals(wide=False)
+
+
+def collect_fundamentals_wide() -> dict:
+    """The same for the Nifty 500, so a holding can be compared with its industry. Weekly."""
+    return _collect_fundamentals(wide=True)
 
 
 def collect_index_members() -> dict:

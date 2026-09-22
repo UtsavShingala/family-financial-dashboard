@@ -14,6 +14,8 @@ COLLECTORS = (
     "instruments",
     "industries",
     "index_members",
+    "fundamentals",
+    "fundamentals_wide",
     "eod",
     "holidays",
     "board_meetings",
@@ -136,7 +138,7 @@ def collect(
         fn = getattr(jobs, f"collect_{name}")
         if name == "holidays":
             result = run_job(name, fn, _day(day).year)
-        elif name in ("rss", "industries", "index_members"):
+        elif name in ("rss", "industries", "index_members", "fundamentals", "fundamentals_wide"):
             result = run_job(name, fn)
         else:
             result = run_job(name, fn, _day(day))

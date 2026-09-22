@@ -12,6 +12,7 @@ from financial_dashboard.db.models import (
     BulkBlockDeal,
     CorporateAction,
     DailyBar,
+    Fundamental,
     Instrument,
     NewsItem,
 )
@@ -92,6 +93,56 @@ def find_instrument(s, symbol: str) -> Instrument | None:
         .order_by(Instrument.nse_symbol.is_(None))  # prefer the row that has an NSE symbol
         .limit(1)
     )
+
+
+def _figures(s, i: Instrument) -> dict | None:
+    """The company's latest valuation and profitability, with its industry's middle P/E beside
+    it — the one number that says whether this P/E is high or low for this kind of company."""
+    f = s.scalars(
+        select(Fundamental)
+        .where(Fundamental.isin == i.isin)
+        .order_by(Fundamental.as_of.desc())
+        .limit(1)
+    ).first()
+    if f is None:
+        return None
+    peers: list[float] = []
+    if i.industry:
+        newest = (
+            select(Fundamental.isin, func.max(Fundamental.as_of).label("as_of"))
+            .group_by(Fundamental.isin)
+            .subquery()
+        )
+        peers = [
+            pe
+            for (pe,) in s.execute(
+                select(Fundamental.pe)
+                .join(
+                    newest,
+                    (Fundamental.isin == newest.c.isin) & (Fundamental.as_of == newest.c.as_of),
+                )
+                .join(Instrument, Instrument.isin == Fundamental.isin)
+                .where(Instrument.industry == i.industry, Fundamental.pe > 0)
+            ).all()
+        ]
+    peers.sort()
+    mid = len(peers) // 2
+    median = (
+        (peers[mid] if len(peers) % 2 else (peers[mid - 1] + peers[mid]) / 2) if peers else None
+    )
+    return {
+        "as_of": f.as_of.isoformat(),
+        "basis": f.basis,
+        "eps": f.eps,
+        "pe": f.pe,
+        "pb": f.pb,
+        "roe": f.roe,
+        "opm": f.opm,
+        "npm": f.npm,
+        "mcap_cr": f.mcap_cr,
+        "industry_pe": median,
+        "industry_n": len(peers),
+    }
 
 
 def stock_page(symbol: str, filings_limit: int = 60) -> dict | None:
@@ -193,6 +244,7 @@ def stock_page(symbol: str, filings_limit: int = 60) -> dict | None:
                 "cap_bucket": cap_bucket(i.mcap_cr),
                 "plain_line": plain_line(i),
             },
+            "figures": _figures(s, i),
             "price": price_stats(bars),
             "bars": bars,
             "filings": filings,

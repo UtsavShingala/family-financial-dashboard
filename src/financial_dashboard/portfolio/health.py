@@ -23,6 +23,13 @@ HEAVY_WEIGHT_PCT, VERY_HEAVY_WEIGHT_PCT = 25.0, 40.0
 LAG_INDEX_PCT = 10.0
 CHOPPY_DAILY_MOVE_PCT = 3.0
 RESULTS_SOON_DAYS = 10
+# Valuation and profitability. A P/E only means something next to something else, so the first
+# comparison is with the company's own industry and the absolute lines are the fallback.
+DEAR_VS_INDUSTRY = 1.6  # times the industry's middle P/E
+CHEAP_VS_INDUSTRY = 0.6
+DEAR_PE = 60.0  # when there is nothing to compare with
+INDUSTRY_MIN_COMPANIES = 5
+WEAK_ROE_PCT, STRONG_ROE_PCT = 8.0, 18.0
 
 
 @dataclass(frozen=True)
@@ -46,6 +53,13 @@ class HoldingFacts:
     results_in_days: int | None = None
     recent_filings: list[dict] = field(default_factory=list)  # {label, days_ago, tier}
     recent_deals: list[dict] = field(default_factory=list)  # {client, side, value_cr, days_ago}
+    # what the company earns and what the market pays for it (BSE); None where BSE has no figure
+    eps: float | None = None
+    pe: float | None = None
+    roe: float | None = None
+    industry: str | None = None
+    industry_pe: float | None = None  # the middle P/E of its industry
+    industry_n: int = 0
 
 
 def _avg(values: list[float], n: int) -> float | None:
@@ -242,8 +256,76 @@ def recent_news(f: HoldingFacts) -> list[Observation]:
     return out
 
 
+def business(f: HoldingFacts) -> list[Observation]:
+    """What the company earns, and what the market is paying for it.
+
+    Everything else in this file reads the price; this rule is the only one that looks at the
+    business. The numbers are BSE's own, on a trailing twelve months, so they say what has
+    happened, not what will.
+    """
+    out = []
+    if f.eps is not None and f.eps <= 0:
+        out.append(
+            Observation(
+                "loss_making",
+                "caution",
+                f"It is not making a profit: {abs(f.eps):.2f} rupees of loss per share over the "
+                "last twelve months.",
+            )
+        )
+    elif f.pe and f.pe > 0:
+        comparable = f.industry_pe and f.industry_n >= INDUSTRY_MIN_COMPANIES
+        if comparable and f.pe >= f.industry_pe * DEAR_VS_INDUSTRY:
+            out.append(
+                Observation(
+                    "dear_vs_industry",
+                    "caution",
+                    f"At {f.pe:.0f} times earnings it is dearer than most of {f.industry}, where "
+                    f"the middle company is on {f.industry_pe:.0f} ({f.industry_n} companies).",
+                )
+            )
+        elif comparable and f.pe <= f.industry_pe * CHEAP_VS_INDUSTRY:
+            out.append(
+                Observation(
+                    "cheap_vs_industry",
+                    "good",
+                    f"At {f.pe:.0f} times earnings it is cheaper than most of {f.industry}, where "
+                    f"the middle company is on {f.industry_pe:.0f}.",
+                )
+            )
+        elif not comparable and f.pe >= DEAR_PE:
+            out.append(
+                Observation(
+                    "dear_price",
+                    "caution",
+                    f"{f.pe:.0f} times its earnings: a lot of growth is already in the price.",
+                )
+            )
+
+    if f.roe is not None and (f.eps or 0) > 0:
+        if f.roe < WEAK_ROE_PCT:
+            out.append(
+                Observation(
+                    "weak_returns",
+                    "caution",
+                    f"It earns {f.roe:.0f}% a year on shareholders' money, which a fixed deposit "
+                    "roughly matches.",
+                )
+            )
+        elif f.roe >= STRONG_ROE_PCT:
+            out.append(
+                Observation(
+                    "strong_returns",
+                    "good",
+                    f"It earns {f.roe:.0f}% a year on shareholders' money.",
+                )
+            )
+    return out
+
+
 RULES = (
     your_position,
+    business,
     trend,
     distance_from_high,
     against_index,

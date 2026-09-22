@@ -64,6 +64,31 @@ class IntradayBar(Base):
     fetched_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class Fundamental(Base, IngestedMixin):
+    """What a company earns and what the market pays for it, one row per company per day.
+
+    Kept as a series rather than a single current row: a P/E means little on its own, and next
+    year the useful question will be whether this one is high or low for this company.
+    """
+
+    __tablename__ = "fundamental"
+
+    isin: Mapped[str] = mapped_column(String(12), primary_key=True)
+    as_of: Mapped[date] = mapped_column(Date, primary_key=True)
+    basis: Mapped[str | None] = mapped_column(String(12))  # consolidated | standalone
+    eps: Mapped[float | None] = mapped_column(Float)
+    pe: Mapped[float | None] = mapped_column(Float)
+    pb: Mapped[float | None] = mapped_column(Float)
+    roe: Mapped[float | None] = mapped_column(Float)
+    opm: Mapped[float | None] = mapped_column(Float)
+    npm: Mapped[float | None] = mapped_column(Float)
+    face_value: Mapped[float | None] = mapped_column(Float)
+    mcap_cr: Mapped[float | None] = mapped_column(Float)
+    mcap_ff_cr: Mapped[float | None] = mapped_column(Float)
+    bse_sector: Mapped[str | None] = mapped_column(String(60))
+    bse_industry: Mapped[str | None] = mapped_column(String(60))
+
+
 class IndexMember(Base, IngestedMixin):
     """Which companies are in which NSE index, as of the last collection.
 

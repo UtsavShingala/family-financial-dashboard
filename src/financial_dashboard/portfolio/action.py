@@ -16,18 +16,40 @@ from financial_dashboard.portfolio.health import Observation
 TRIM_MIN_WEIGHT_PCT = 25.0
 TRIM_TIMES_EQUAL_SHARE = 2.0
 REVIEW_MIN_KINDS = 2
+REVIEW_MIN_AREAS = 2
 
 WEIGHT_CODES = {"heavy_weight", "very_heavy_weight"}
 LIQUIDITY_CODES = {"sme", "illiquid"}
 WEAK_TREND_CODES = {"below_long_avg", "weak_both_avgs", "vs_short_avg"}
 
-# Several observations can describe one problem (three ways of saying "the trend is down"), so
-# warnings are counted by kind. One weak trend is one warning, however many lines report it.
+# Several observations can describe one problem, so warnings are counted by kind: a stock is
+# only reviewed when genuinely different kinds of evidence point the same way.
+#
+# "Below its averages" and "far from its high" are the same fact told twice — in a falling market
+# almost every stock trips both — so they are one kind, "price weakness". Counting them as two
+# put 34 of 76 holdings under review, which is not a shortlist. Valuation and profits come from
+# the company's accounts rather than its price, so they are genuinely separate evidence.
 KIND = {
-    **dict.fromkeys(WEAK_TREND_CODES, "trend"),
-    "far_from_high": "fall from high",
+    **dict.fromkeys(WEAK_TREND_CODES, "price weakness"),
+    "far_from_high": "price weakness",
     "lags_index": "behind the market",
     "big_loss": "loss on your price",
+    "dear_vs_industry": "expensive",
+    "dear_price": "expensive",
+    "loss_making": "no profit",
+    "weak_returns": "weak returns",
+}
+
+# Where each kind comes from. A review asks for agreement between two of these three, because
+# within one of them the signs move together: a stock below its averages is usually also off its
+# high and behind the index, and that is one opinion repeated, not three.
+CATEGORY = {
+    "price weakness": "price",
+    "behind the market": "price",
+    "loss on your price": "your position",
+    "expensive": "the accounts",
+    "no profit": "the accounts",
+    "weak returns": "the accounts",
 }
 
 LABELS = {
@@ -86,7 +108,8 @@ def _matches(obs: list[Observation], weight_pct: float | None, n_positions: int)
         )
 
     kinds = sorted({KIND.get(o.code, o.code) for o in stock_cautions})
-    if len(kinds) >= REVIEW_MIN_KINDS:
+    areas = {CATEGORY.get(k) for k in kinds} - {None}
+    if len(kinds) >= REVIEW_MIN_KINDS and len(areas) >= REVIEW_MIN_AREAS:
         why = f"{len(kinds)} different warning signs at once: {', '.join(kinds)}."
         found.append(
             Action(
@@ -113,15 +136,20 @@ def _matches(obs: list[Observation], weight_pct: float | None, n_positions: int)
 def decide(obs: list[Observation], weight_pct: float | None, n_positions: int) -> Action:
     found = _matches(obs, weight_pct, n_positions)
     if not found:
-        # a single warning is shown, not hidden: "hold" must not read as "all clear" when it is not
-        warnings = [o.text for o in obs if o.tone == "caution"]
-        if warnings:
-            return Action(
-                "hold",
-                LABELS["hold"],
-                "One warning sign, which is not enough on its own. Keep an eye on it.",
-                warnings,
+        # warnings are shown, not hidden: "hold" must not read as "all clear" when it is not
+        cautions = [o for o in obs if o.tone == "caution"]
+        if cautions:
+            kinds = sorted({KIND.get(o.code, o.code) for o in cautions})
+            areas = sorted({CATEGORY.get(k) for k in kinds} - {None})
+            why = (
+                "One warning sign, which is not enough on its own. Keep an eye on it."
+                if len(kinds) <= 1
+                else f"Warning signs, but they all say the same thing about {areas[0]}. "
+                "One area on its own is not enough to act on."
+                if len(areas) == 1
+                else "Warning signs that do not yet add up to a case. Keep an eye on it."
             )
+            return Action("hold", LABELS["hold"], why, [o.text for o in cautions])
         good = [o.text for o in obs if o.tone == "good"]
         return Action(
             "hold", LABELS["hold"], "Nothing here calls for attention right now.", good[:2]

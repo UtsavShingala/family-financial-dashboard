@@ -21,5 +21,7 @@ amfi:
 bse:
   announcements: https://api.bseindia.com/BseIndiaAPI/api/AnnSubCategoryGetData/w
   scrip_master: https://api.bseindia.com/BseIndiaAPI/api/ListofScripData/w?Group=&Scripcode=&industry=&segment=Equity&status=Active
+  header: https://api.bseindia.com/BseIndiaAPI/api/ComHeadernew/w          # P/E, EPS, P/B, ROE, margins
+  trading: https://api.bseindia.com/BseIndiaAPI/api/StockTrading/w        # market cap
   pdf_live: https://www.bseindia.com/xml-data/corpfiling/AttachLive/
   pdf_his: https://www.bseindia.com/xml-data/corpfiling/AttachHis/

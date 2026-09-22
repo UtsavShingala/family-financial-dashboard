@@ -5,6 +5,7 @@ import { LiquidityBadge } from "@/components/Badges";
 import { CompanyAvatar } from "@/components/CompanyAvatar";
 import { EventCard } from "@/components/EventCard";
 import { ArrowDownRight, ArrowUpRight, Calendar, FileText, Minus, Newspaper, Users } from "@/components/Icons";
+import { FiguresPanel } from "@/components/FiguresPanel";
 import { PriceChartPanel } from "@/components/PriceChart";
 import { CardSkeletons, Empty, ErrorNote, Honesty } from "@/components/States";
 import { Card, Chip, SectionTitle, StatTile } from "@/components/ui";
@@ -142,6 +143,13 @@ export default function StockPageView({ params }: { params: Promise<{ symbol: st
           <Card className="p-4 sm:p-5">
             <PriceChartPanel bars={data.bars} />
           </Card>
+        </section>
+      )}
+
+      {data.figures && (
+        <section className="space-y-4">
+          <SectionTitle>What the company earns</SectionTitle>
+          <FiguresPanel f={data.figures} industry={data.instrument.industry} />
         </section>
       )}
 

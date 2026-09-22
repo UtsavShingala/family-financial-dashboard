@@ -3,7 +3,7 @@
 from dataclasses import asdict
 from datetime import date, timedelta
 
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 
 from financial_dashboard.core.time import today_ist
 from financial_dashboard.db.models import (
@@ -13,6 +13,7 @@ from financial_dashboard.db.models import (
     BoardMeeting,
     BulkBlockDeal,
     DailyBar,
+    Fundamental,
     Holding,
     Instrument,
 )
@@ -48,6 +49,43 @@ def _quote(s, nse_symbol: str | None) -> Quote | None:
         prev_close=bars[1].close if len(bars) > 1 else None,
         as_of=bars[0].date,
     )
+
+
+def _fundamentals(s) -> dict[str, Fundamental]:
+    """The latest figures per company, whenever they were last collected."""
+    newest = (
+        select(Fundamental.isin, func.max(Fundamental.as_of).label("as_of"))
+        .group_by(Fundamental.isin)
+        .subquery()
+    )
+    rows = s.scalars(
+        select(Fundamental).join(
+            newest,
+            (Fundamental.isin == newest.c.isin) & (Fundamental.as_of == newest.c.as_of),
+        )
+    ).all()
+    return {f.isin: f for f in rows}
+
+
+def _industry_pe(s, figures: dict[str, Fundamental]) -> dict[str, tuple[float, int]]:
+    """Industry -> (middle P/E, how many companies). The middle company, not the average, so one
+    richly priced name cannot make a whole industry look expensive."""
+    industries = dict(
+        s.execute(
+            select(Instrument.isin, Instrument.industry).where(Instrument.industry.is_not(None))
+        ).all()
+    )
+    by: dict[str, list[float]] = {}
+    for isin, f in figures.items():
+        name = industries.get(isin)
+        if name and f.pe and f.pe > 0:
+            by.setdefault(name, []).append(f.pe)
+    out = {}
+    for name, pes in by.items():
+        pes.sort()
+        mid = len(pes) // 2
+        out[name] = (pes[mid] if len(pes) % 2 else (pes[mid - 1] + pes[mid]) / 2, len(pes))
+    return out
 
 
 def portfolio(owner: str | None = None) -> dict:
@@ -95,9 +133,29 @@ def portfolio(owner: str | None = None) -> dict:
         add_weights(positions)
         bench = _series(s, BENCHMARK_SYMBOL)
         today = today_ist()
+        figures = _fundamentals(s)
+        industry_pe = _industry_pe(s, figures)
         priced = sum(1 for p in positions if p["value"] is not None)
         for p, (i, _) in zip(positions, by_isin.values(), strict=True):
-            observations = check(_facts(s, i, p, bench, today))
+            f = figures.get(i.isin)
+            p["figures"] = (
+                {
+                    "as_of": f.as_of.isoformat(),
+                    "basis": f.basis,
+                    "eps": f.eps,
+                    "pe": f.pe,
+                    "pb": f.pb,
+                    "roe": f.roe,
+                    "opm": f.opm,
+                    "npm": f.npm,
+                    "mcap_cr": f.mcap_cr,
+                    "industry_pe": industry_pe.get(i.industry or "", (None, 0))[0],
+                    "industry_n": industry_pe.get(i.industry or "", (None, 0))[1],
+                }
+                if f
+                else None
+            )
+            observations = check(_facts(s, i, p, bench, today, f, industry_pe))
             p["health"] = [asdict(o) for o in observations]
             p["action"] = asdict(decide(observations, p["weight_pct"], priced))
 
@@ -172,7 +230,15 @@ DEAL_LOOKBACK_DAYS = 30
 QUIET_TIERS = ("NOT_MATERIAL",)
 
 
-def _facts(s, i: Instrument, p: dict, bench: Series, today: date) -> HoldingFacts:
+def _facts(
+    s,
+    i: Instrument,
+    p: dict,
+    bench: Series,
+    today: date,
+    figures: Fundamental | None = None,
+    industry_pe: dict[str, tuple[float, int]] | None = None,
+) -> HoldingFacts:
     """Gather what the health rules need for one company. Small, indexed queries only."""
     series = _series(s, i.nse_symbol) if i.nse_symbol else Series([])
 
@@ -232,6 +298,12 @@ def _facts(s, i: Instrument, p: dict, bench: Series, today: date) -> HoldingFact
         is_illiquid=bool(i.is_illiquid),
         bench=bench,
         results_in_days=results_in,
+        eps=figures.eps if figures else None,
+        pe=figures.pe if figures else None,
+        roe=figures.roe if figures else None,
+        industry=i.industry,
+        industry_pe=(industry_pe or {}).get(i.industry or "", (None, 0))[0],
+        industry_n=(industry_pe or {}).get(i.industry or "", (None, 0))[1],
         recent_filings=[
             {
                 "label": f.event_type.replace("_", " ").lower()
