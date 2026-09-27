@@ -31,7 +31,9 @@ OK, WARN, FAIL = "ok", "warn", "fail"
 
 THIN_DAY_SHARE = 0.75  # a day with under 75% of the usual row count is suspect
 MIN_ISIN_SHARE = 0.97
-SWEEP_STALE_MINUTES = 45
+# the sweep runs twice on weekdays and once at weekends, so the longest normal gap is
+# Friday night to Saturday night: 24 hours
+SWEEP_STALE_MINUTES = 26 * 60
 BACKUP_STALE_HOURS = 36
 LOW_DISK_GB = 5.0
 
@@ -163,8 +165,9 @@ def check_jobs(latest: list[dict], now: datetime) -> Finding:
             f"The filing sweep last ran {ago} ago. The scheduler may not be running "
             "(it starts when you log in to Windows).",
         )
+    ago = f"{age / 60:.1f} hours" if age >= 90 else f"{age:.0f} min"
     return Finding(
-        "jobs", OK, title, f"All {len(latest)} jobs ran cleanly; filings swept {age:.0f} min ago."
+        "jobs", OK, title, f"All {len(latest)} jobs ran cleanly; filings swept {ago} ago."
     )
 
 

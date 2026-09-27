@@ -81,8 +81,13 @@ def test_a_failed_collector_fails_and_names_itself():
 
 
 def test_a_quiet_scheduler_warns_with_the_age_of_the_last_sweep():
-    f = check_jobs([run("bse_sweep", minutes_ago=300)], NOW)
-    assert f.status == WARN and "5.0 hours" in f.detail
+    f = check_jobs([run("bse_sweep", minutes_ago=30 * 60)], NOW)
+    assert f.status == WARN and "30.0 hours" in f.detail
+
+
+def test_a_sweep_from_this_morning_is_normal_now_that_bse_is_asked_rarely():
+    f = check_jobs([run("bse_sweep", minutes_ago=15 * 60)], NOW)
+    assert f.status == OK and "15.0 hours" in f.detail
 
 
 def test_the_doctors_own_failure_does_not_keep_it_failing():

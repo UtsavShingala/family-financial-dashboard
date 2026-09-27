@@ -1,15 +1,15 @@
 # Job cadences, standard 5-field cron in IST. Job names map to functions in jobs/scheduler.py.
 jobs:
-  bse_sweep_market:   { job: bse_sweep,           cron: "* 9-15 * * mon-fri" }        # every minute in market hours
-  bse_sweep_offhours: { job: bse_sweep,           cron: "*/5 0-8,16-23 * * mon-fri" } # every 5 min otherwise (70% of filings)
-  bse_sweep_weekend:  { job: bse_sweep,           cron: "*/5 * * * sat,sun" }         # weekends: filings still arrive
-  instruments:        { job: instruments,         cron: "30 8 * * mon-fri" }
+  # BSE (api.bseindia.com) is visited at most three times a day. It blocked this machine on
+  # 23 Sep 2026 after a sweep every minute plus a fast run of ~1,000 fundamentals calls.
+  bse_sweep_midday:   { job: bse_sweep,           cron: "0 13 * * mon-fri" }        # the morning's filings
+  bse_sweep_evening:  { job: bse_sweep,           cron: "30 21 * * *" }             # results filed after the close; weekends too
   industries:         { job: industries,          cron: "40 8 * * mon" }            # NSE industry per company, weekly
   index_members:      { job: index_members,       cron: "45 8 * * mon" }            # who is in Nifty 50/500/..., weekly
   flows:              { job: flows,               cron: "45 18 * * mon-fri" }       # FII/DII buying and selling, after the close
-  fundamentals:       { job: fundamentals,        cron: "20 20 * * mon-fri" }       # P/E, EPS, ROE for holdings, after the close
+  fundamentals:       { job: fundamentals,        cron: "0 10 * * sat" }            # P/E, EPS, ROE for holdings; EPS moves quarterly
   shareholding:       { job: shareholding,        cron: "30 9 * * sun" }             # promoter vs public, filed quarterly
-  fundamentals_wide:  { job: fundamentals_wide,   cron: "0 9 * * sun" }             # the Nifty 500, for industry comparison
+  fundamentals_wide:  { job: fundamentals_wide,   cron: "0 9 1-7 * sun" }           # the Nifty 500, first Sunday of the month (~30 min)
   nse_eod:            { job: eod,                 cron: "30 19 * * mon-fri" }
   bse_eod:            { job: bse_eod,             cron: "40 19 * * mon-fri" }       # BSE closes, for the companies NSE does not list
   bse_eod_retry:      { job: bse_eod,             cron: "10 21 * * mon-fri" }
@@ -20,8 +20,7 @@ jobs:
   deals:              { job: deals,               cron: "10 20 * * *" }
   amfi:               { job: amfi,                cron: "30 23 * * *" }
   rss:                { job: rss,                 cron: "15,45 * * * *" }       # news every half hour
-  reconcile_night:    { job: reconcile,           cron: "20 0 * * *" }            # closes out yesterday (late-night filings)
-  reconcile_morning:  { job: reconcile,           cron: "30 6 * * *" }            # second pass before the market day
+  reconcile_morning:  { job: reconcile,           cron: "30 6 * * *" }            # closes out yesterday, late-night filings included
   outcomes:           { job: outcomes,            cron: "15 21 * * mon-fri" }       # forward returns, after prices land
   backup:             { job: backup,              cron: "40 21 * * *" }             # nightly dump, after the day's data is in
   doctor:             { job: doctor,              cron: "50 21 * * *" }             # data checks; a failed check fails the job

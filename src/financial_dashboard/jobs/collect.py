@@ -46,7 +46,9 @@ from financial_dashboard.normalise import instruments as norm_instruments
 
 log = logging.getLogger(__name__)
 
-PAUSE_S = 0.3  # between BSE calls, which are made hundreds at a time
+PAUSE_S = 0.3  # between NSE calls, which are made dozens at a time
+BSE_PAUSE_S = 3.0  # between BSE calls: it blocked this machine after a fast run of ~1,000
+BSE_GIVE_UP_AFTER = 5  # this many empty answers in a row at the start means BSE is refusing
 
 
 def last_trading_day(before: date | None = None) -> date:
@@ -174,7 +176,7 @@ def collect_shareholding() -> dict:
 
 
 def _fundamental_targets(s, wide: bool) -> list[tuple[str, str]]:
-    """(isin, BSE scrip code) to ask about: what the family holds, and - weekly - the Nifty 500,
+    """(isin, BSE scrip code) to ask about: what the family holds, and - monthly - the Nifty 500,
     which is what makes an industry comparison possible."""
     q = select(Instrument.isin, Instrument.bse_scrip_cd).where(Instrument.bse_scrip_cd.is_not(None))
     if wide:
@@ -192,25 +194,33 @@ def _collect_fundamentals(wide: bool) -> dict:
         targets = _fundamental_targets(s, wide)
     rows, missing = [], 0
     with Client(referer=fundamentals.REFERER) as c:
-        for isin, code in targets:
+        for k, (isin, code) in enumerate(targets):
+            if k:
+                sleep(BSE_PAUSE_S)  # after a refusal too, or a block turns into a burst
             data = fundamentals.fetch(code, c)
             if data is None or (data.get("pe") is None and data.get("eps") is None):
                 missing += 1
+                if not rows and missing >= BSE_GIVE_UP_AFTER:
+                    raise RuntimeError(
+                        f"BSE answered nothing for the first {missing} companies; "
+                        "it is probably refusing this machine, so the rest were not asked"
+                    )
                 continue
             rows.append({"isin": isin, "as_of": today} | data)
-            sleep(PAUSE_S)  # BSE is being asked hundreds of times; do not lean on it
+    if targets and not rows:
+        raise RuntimeError(f"BSE gave figures for none of {len(targets)} companies")
     with session() as s:
         n = upsert(s, Fundamental, rows, ["isin", "as_of"])
     return {"asked": len(targets), "stored": n, "no_figures": missing}
 
 
 def collect_fundamentals() -> dict:
-    """P/E and the rest for the family's own holdings. Daily."""
+    """P/E and the rest for the family's own holdings. Weekly: EPS moves once a quarter."""
     return _collect_fundamentals(wide=False)
 
 
 def collect_fundamentals_wide() -> dict:
-    """The same for the Nifty 500, so a holding can be compared with its industry. Weekly."""
+    """The same for the Nifty 500, so a holding can be compared with its industry. Monthly."""
     return _collect_fundamentals(wide=True)
 
 
