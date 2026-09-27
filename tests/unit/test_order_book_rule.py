@@ -52,3 +52,21 @@ def test_evidence_window_is_cut_on_whole_words():
     first, last = ov.evidence.split()[0], ov.evidence.split()[-1]
     assert first in {"lorem", "ipsum", "dolor", "sit", "amet"}
     assert last in {"consectetur", "adipiscing", "elit"}
+
+
+# Kalpataru Projects, 24 Sep 2026: a press release quoting the year's inflow and a pending bid
+KALPATARU = (
+    "We are pleased to announce new orders of ₹2,017 crore in our T&D business. We have secured "
+    "orders worth ₹13,219 crore so far in the current fiscal year (YTD FY27). Additionally, we "
+    "are favorably placed / L1 for orders exceeding ₹12,000 crore, giving us strong confidence."
+)
+
+
+def test_the_years_running_total_and_a_pending_bid_are_not_the_order():
+    v = extract_order_value(None, KALPATARU)
+    assert v is not None and v.value_cr == 2017
+
+
+def test_a_filing_with_only_a_running_total_is_left_unsized():
+    ytd = "The Company has secured orders worth ₹13,219 crore so far in the current fiscal year."
+    assert extract_order_value(None, ytd) is None

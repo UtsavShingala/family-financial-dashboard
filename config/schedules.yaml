@@ -1,5 +1,10 @@
 # Job cadences, standard 5-field cron in IST. Job names map to functions in jobs/scheduler.py.
 jobs:
+  # NSE is the main filings feed: one request covers yesterday and today, three times a day.
+  # Each run also reads the PDFs of new important filings (40-50 a day), 2 s apart.
+  nse_sweep_morning:  { job: nse_sweep,           cron: "15 6 * * *" }            # late-night filings from yesterday
+  nse_sweep_midday:   { job: nse_sweep,           cron: "45 12 * * *" }           # the morning's filings
+  nse_sweep_evening:  { job: nse_sweep,           cron: "15 21 * * *" }           # results and outcomes after the close
   # BSE (api.bseindia.com) is visited at most three times a day. It blocked this machine on
   # 23 Sep 2026 after a sweep every minute plus a fast run of ~1,000 fundamentals calls.
   bse_sweep_midday:   { job: bse_sweep,           cron: "0 13 * * mon-fri" }        # the morning's filings

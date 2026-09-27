@@ -18,6 +18,14 @@ from financial_dashboard.score.moved import MoveCalculator, to_ist
 from financial_dashboard.score.precedent import lookup as precedent_lookup
 
 
+def pdf_url(attachment: str | None) -> str | None:
+    """Where the filing's own PDF lives. NSE rows store the full address; BSE rows store a file
+    name under AttachLive/."""
+    if not attachment:
+        return None
+    return attachment if attachment.startswith("http") else PDF_BASES[0] + attachment
+
+
 def display_symbol(i: Instrument | None, fallback: str | None = None) -> str | None:
     if i is None:
         return fallback
@@ -70,7 +78,8 @@ def event_dict(
         "in_market_hours": a.in_market_hours,
         "headline": " ".join((a.headline or "").split()),
         "news": news,
-        "pdf_url": (PDF_BASES[0] + a.attachment) if a.attachment else None,
+        "pdf_url": pdf_url(a.attachment),
+        "exchange": a.source,
         "revision_of": a.revision_of,
         "summary": e.summary if e else None,
         "counterparty": e.counterparty if e else None,

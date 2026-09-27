@@ -118,3 +118,8 @@ def test_summary_takes_the_worst_status():
     assert summary([ok, warn])["status"] == WARN
     s = summary([ok, warn, fail])
     assert s["status"] == FAIL and (s[OK], s[WARN], s[FAIL]) == (1, 1, 1)
+
+
+def test_an_nse_sweep_counts_as_filings_arriving_while_bse_is_quiet():
+    f = check_jobs([run("bse_sweep", minutes_ago=40 * 60), run("nse_sweep", minutes_ago=60)], NOW)
+    assert f.status == OK and "60 min" in f.detail

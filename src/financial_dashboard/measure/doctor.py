@@ -147,8 +147,13 @@ def check_jobs(latest: list[dict], now: datetime) -> Finding:
     title = "Collectors are running"
     # the doctor's own last verdict is left out, or one failure would keep it failing for ever
     failed = [r for r in latest if r["ok"] is False and r["job"] != "doctor"]
-    sweep = next((r for r in latest if r["job"] == "bse_sweep"), None)
-    sweep_at = (sweep or {}).get("finished_at") or (sweep or {}).get("started_at")
+    # filings arrive from NSE (main) and BSE (complement): the newer of the two sweeps counts
+    sweeps = [
+        r.get("finished_at") or r.get("started_at")
+        for r in latest
+        if r["job"] in ("nse_sweep", "bse_sweep")
+    ]
+    sweep_at = max((t for t in sweeps if t), default=None)
     age = (now - sweep_at).total_seconds() / 60 if sweep_at else None
     if failed:
         names = ", ".join(f"{r['job']} ({(r['message'] or 'no message')[:80]})" for r in failed[:4])

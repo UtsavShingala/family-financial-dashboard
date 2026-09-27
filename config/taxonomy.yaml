@@ -1,4 +1,11 @@
-# BSE (category, subcategory) -> event_type. Anything not listed is dropped at stage 1.
+# BSE (category, subcategory) -> event_type, and NSE subject (`desc`) -> event_type under `nse`.
+# Anything not listed is dropped at stage 1.
+# The NSE lists come from matching 15-22 Sep 2026 filings that arrived on both exchanges. An NSE
+# entry can be [subject, regex]: then the filing's one-line text must also match the regex.
+# Deliberately left out: "Awarding of order(s)/contract(s)" (the company gives a contract, it
+# does not win one) and "Disclosure under SEBI Takeover Regulations" (stake paperwork).
+# Two NSE subjects were not seen that week and are expected rather than observed: "Open Offer"
+# and "Financial Result Updates" (results are out of season in September).
 # Strings are matched after normalisation: trimmed, inner whitespace collapsed, and the three
 # "Corp Action" spellings unified. Every string below was observed in live data (2026-09-14..20).
 #
@@ -9,10 +16,14 @@ events:
     extract: true
     match:
       - ["Company Update", "Award of Order / Receipt of Order"]
+    nse:
+      - "Bagging/Receiving of orders/contracts"
   ACQUISITION:
     extract: true
     match:
       - ["Company Update", "Acquisition"]
+    nse:
+      - "Acquisition"
   FUND_RAISE:
     extract: true
     match:
@@ -20,61 +31,106 @@ events:
       - ["Company Update", "Preferential Issue"]
       - ["Company Update", "Qualified Institutional Placement"]
       - ["Company Update", "Issue of Securities"]
+    nse:
+      - "Issue of Securities"
+      - "Qualified Institutional Placement"
+      - "Preferential issue"
+      - "Rights Issue"
   OPEN_OFFER:
     extract: true
     match:
       - ["Company Update", "Open Offer"]
       - ["Company Update", "Open Offer - Updates"]
       - ["Company Update", "Public Announcement"]
+    nse:
+      - "Open Offer"
   RESTRUCTURE:
     extract: true
     match:
       - ["Company Update", "Scheme of Arrangement"]
       - ["Company Update", "Restructuring"]
       - ["Company Update", "Diversification / Disinvestment"]
+    nse:
+      - "Scheme of Arrangement"
+      - "Amalgamation/Merger"
+      - "Demerger"
+      - "Other Restructuring"
+      - "Sale or disposal"
   AGREEMENT:
     extract: true
     match:
       - ["Company Update", "Memorandum of Understanding /Agreements"]
+    nse:
+      - "Agreements"
+      - "Memorandum of Understanding/Agreements"
+      - "Arrangements for strategic, technical, manufacturing, or marketing tie up"
   CREDIT_RATING:
     extract: true
     match:
       - ["Company Update", "Credit Rating"]
+    nse:
+      - "Credit Rating"
+      - "Credit Rating- Revision"
+      - "Credit Rating- New"
+      - "Credit Rating- Others"
   PRESS_RELEASE:
     extract: true
     match:
       - ["Company Update", "Press Release / Media Release"]
       - ["Company Update", "Press Release / Media Release (Revised)"]
+    nse:
+      - "Press Release"
+      - "Press Release (Revised)"
   RESULT:                       # tables are parsed on results day in phase 5
     extract: false
     match:
       - ["Result", "Financial Results"]
+    nse:
+      - "Integrated Filing- Financial"
+      - "Financial Result Updates"
   BOARD_OUTCOME:
     extract: false
     match:
       - ["Board Meeting", "Outcome of Board Meeting"]
       - ["Others", "Outcome without intimation"]
+    nse:
+      - "Outcome of Board Meeting"
   KMP_EXIT:
     extract: false
     match:
       - ["Company Update", "Resignation of Chief Financial Officer (CFO)"]
       - ["Company Update", "Resignation of Managing Director"]
+    nse:
+      - ["Resignation of Director/KMP/SMP", '(?i)chief financial officer|\bcfo\b|managing director|chief executive|\bceo\b']
+      - ["Resignation", '(?i)chief financial officer|\bcfo\b|managing director|chief executive|\bceo\b']
   CLARIFICATION:
     extract: false
     match:
       - ["Company Update", "Clarification"]
+    nse:
+      - "Price movement"
+      - "Spurt in Volume"
+      - "News Verification"
+      - "Rumour Verification - Regulation 30(11)"
   INSOLVENCY:
     extract: false
     match:
       - ["Company Update", "Updates - Corporate Insolvency Resolution Process (CIRP)"]
       - ["Company Update", "Intimation of meeting of Committee of Creditors"]
       - ["Company Update", "Outcome of meeting of Committee of Creditors"]
+    nse:
+      - "Corporate Insolvency Resolution Process"
   OPERATIONS:
     extract: false
     match:
       - ["Company Update", "Strikes /Lockouts / Disturbances"]
+    nse:
+      - "Strikes/Lockouts/Disturbances"
+      - "Disruption of Operations"
   DIVIDEND:
     extract: false
     match:
       - ["Corp Action", "Dividend"]
       - ["Corp Action", "Dividend Updates"]
+    nse:
+      - "Dividend"

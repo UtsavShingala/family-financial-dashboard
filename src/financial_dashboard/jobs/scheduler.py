@@ -18,6 +18,7 @@ from financial_dashboard.measure import doctor, outcomes
 log = logging.getLogger(__name__)
 
 JOBS: dict[str, Callable[[], object]] = {
+    "nse_sweep": pipeline.nse_sweep,
     "bse_sweep": pipeline.sweep,
     "reconcile": reconcile.run,
     "outcomes": outcomes.compute,

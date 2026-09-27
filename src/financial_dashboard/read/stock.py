@@ -19,7 +19,7 @@ from financial_dashboard.db.models import (
     Shareholding,
 )
 from financial_dashboard.db.session import session
-from financial_dashboard.read.events import _base_query, display_symbol, event_dict
+from financial_dashboard.read.events import _base_query, display_symbol, event_dict, pdf_url
 from financial_dashboard.score.moved import MoveCalculator, to_ist
 
 # approximate AMFI-style size buckets, ₹ crore
@@ -287,11 +287,7 @@ def stock_page(symbol: str, filings_limit: int = 60) -> dict | None:
                     "category": r.category_norm,
                     "subcategory": r.subcategory_norm,
                     "headline": " ".join((r.headline or "").split())[:240],
-                    "pdf_url": (
-                        "https://www.bseindia.com/xml-data/corpfiling/AttachLive/" + r.attachment
-                    )
-                    if r.attachment
-                    else None,
+                    "pdf_url": pdf_url(r.attachment),
                 }
                 for r in other
             ],

@@ -1,13 +1,20 @@
-"""The filing pipeline for one day: sweep -> persist -> classify -> extract -> score -> bars."""
+"""The filing pipeline for one day: sweep -> persist -> classify -> extract -> score -> bars.
+
+NSE is the main feed (one request covers two days) and BSE the complement; see
+normalise/announcements.py for how the two copies of one filing become one.
+"""
 
 import logging
-from datetime import UTC, date, datetime, time
+from datetime import UTC, date, datetime, time, timedelta
+from time import sleep
 
 from sqlalchemy import func, select
 
-from financial_dashboard.classify.stage1 import classify, event_config
+from financial_dashboard.classify.stage1 import classify, classify_nse, event_config
 from financial_dashboard.collect.bse import announcements
 from financial_dashboard.collect.bse.announcements import REFERER
+from financial_dashboard.collect.nse import announcements as nse_announcements
+from financial_dashboard.collect.nse.client import NseClient
 from financial_dashboard.core.http import Client
 from financial_dashboard.core.settings import settings
 from financial_dashboard.core.time import today_ist
@@ -28,11 +35,31 @@ log = logging.getLogger(__name__)
 
 # intraday bars are only worth fetching for events that could plausibly move the stock
 BARS_MIN_MATERIALITY = 0.45
+# filing PDFs: 40-50 a day on NSE. Spaced out, and given up for the run after a few failures in a
+# row, so a refusing exchange never sees a burst (BSE blocked this machine for exactly that)
+PDF_PAUSE_S = 2.0
+PDF_GIVE_UP_AFTER = 3
 
 
 def sweep(day: date | None = None) -> dict:
-    """The scheduled job: re-sweep the day and process anything new."""
+    """The scheduled BSE job: re-sweep the day and process anything new."""
     return process_day(day or today_ist(), refresh=True)
+
+
+def nse_sweep(days_back: int = 1) -> dict:
+    """The scheduled NSE job: yesterday and today in one request, then each day processed.
+
+    Yesterday is included so the morning run picks up filings made late the night before.
+    """
+    today = today_ist()
+    days = nse_announcements.sweep(today - timedelta(days=days_back), today)
+    out = {
+        d.isoformat(): process_day(d, source="NSE", rows=rows) for d, rows in sorted(days.items())
+    }
+    return {
+        day: {k: v[k] for k in ("filings", "upserted", "duplicates", "passed_stage1", "processed")}
+        for day, v in out.items()
+    }
 
 
 def _provider():
@@ -55,13 +82,27 @@ def llm_calls_today(s) -> int:
     )
 
 
-def process_day(day: date, refresh: bool = False, reextract: bool = False) -> dict:
+def process_day(
+    day: date,
+    refresh: bool = False,
+    reextract: bool = False,
+    source: str = "BSE",
+    rows: list[dict] | None = None,
+) -> dict:
+    """Persist one exchange's rows for the day, then extract and score every new event filing
+    of that day, whichever exchange it came from. `rows` skips the fetch when already in hand."""
     expected: int | None = None
-    if refresh:
+    if rows is not None:
+        pass
+    elif source == "NSE":
+        rows = (
+            nse_announcements.sweep(day, day)[day] if refresh else nse_announcements.load_day(day)
+        )
+    elif refresh:
         rows, expected = announcements.sweep_day_counted(day)
     else:
         rows = announcements.load_day(day)
-    stats = persist_day(day, rows, classify)
+    stats = persist_day(day, rows, classify_nse if source == "NSE" else classify, source)
     provider = _provider()
     ew = weights().event_weights
 
@@ -102,13 +143,28 @@ def process_day(day: date, refresh: bool = False, reextract: bool = False) -> di
 
         extracts, scores, symbols = [], [], []
         now = datetime.now(UTC)
-        with Client(referer=REFERER) as client:
+        pdfs_asked, pdf_failures = 0, 0
+        with Client(referer=REFERER) as client, NseClient() as nse:
             for a in todo:
                 i = inst.get(a.isin) if a.isin else None
                 if event_config(a.event_type).extract:
                     body = ""
-                    if a.attachment:
-                        pdf = announcements.fetch_pdf(a.attachment, client)
+                    if a.attachment and pdf_failures < PDF_GIVE_UP_AFTER:
+                        if pdfs_asked:
+                            sleep(PDF_PAUSE_S)
+                        pdfs_asked += 1
+                        pdf = (
+                            nse_announcements.fetch_pdf(a.attachment, nse)
+                            if a.source == "NSE"
+                            else announcements.fetch_pdf(a.attachment, client)
+                        )
+                        pdf_failures = 0 if pdf else pdf_failures + 1
+                        if pdf_failures == PDF_GIVE_UP_AFTER:
+                            log.warning(
+                                "%s: %d PDFs failed in a row, reading headlines only",
+                                day,
+                                pdf_failures,
+                            )
                         if pdf:
                             body, a.pdf_scanned = pdf_text(pdf)
                     r = extract_event(
@@ -187,12 +243,14 @@ def process_day(day: date, refresh: bool = False, reextract: bool = False) -> di
         "day": day.isoformat(),
         "filings": len(rows),
         "upserted": stats["upserted"],
+        "duplicates": stats["duplicates"],
         "passed_stage1": stats["passed_stage1"],
         "processed": len(todo),
         "with_value": sum(1 for e in extracts if e["value_cr"] is not None),
         "llm_calls": sum(e["llm_calls"] or 0 for e in extracts),
         "llm_pending": sum(1 for e in extracts if e["needs_llm"]),
         "bars": bars["bars"],
+        "pdfs": pdfs_asked,
         "bse_rowcnt": expected,
         "complete": expected is None or len(rows) >= expected,
         "with_isin": stats["with_isin"],

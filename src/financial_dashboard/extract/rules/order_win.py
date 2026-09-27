@@ -27,9 +27,17 @@ _WINDOW = 160  # characters of context on each side of a match, used as evidence
 # as a book figure when the nearest cue before it talks about the book rather than the new order.
 _BOOK_CUE = re.compile(
     r"order\s*-?\s*book|orderbook|order backlog|order pipeline|unexecuted orders?|"
-    r"outstanding orders?|cumulative orders?|total orders? (?:in hand|book)|orders? in hand",
+    r"outstanding orders?|cumulative orders?|total orders? (?:in hand|book)|orders? in hand|"
+    # lowest bidder is not a win: "favourably placed / L1 for orders exceeding ₹12,000 crore"
+    r"\bL-?1\b|lowest bidder|favou?rably placed",
     re.IGNORECASE,
 )
+# A running total says so after the amount: "orders worth ₹13,219 crore so far in the current
+# fiscal year (YTD FY27)" (Kalpataru, 24 Sep 2026) is the year's inflow, not this order.
+_TOTAL_AFTER = re.compile(
+    r"\b(?:so far|till date|to date|year[- ]to[- ]date|YTD|cumulative(?:ly)?)\b", re.IGNORECASE
+)
+_AFTER_REACH = 40  # characters after the amount in which a running-total cue still counts
 _FLOW_CUE = re.compile(
     r"addition of|additional|incremental|fresh orders?|new orders?|worth|valued at|"
     r"value of the (?:said |above |new )?(?:order|contract|work|project)|order value|"
@@ -104,8 +112,11 @@ def _last(pattern: re.Pattern[str], text: str) -> int:
     return pos
 
 
-def is_book_figure(flat: str, start: int) -> bool:
-    """True when the nearest cue before the amount is about the order book, not a new order."""
+def is_book_figure(flat: str, start: int, end: int | None = None) -> bool:
+    """True when the amount is the order book, a bid not yet won, or a running total - anything
+    but the new order: the nearest cue before it says so, or a total cue follows it."""
+    if end is not None and _TOTAL_AFTER.search(flat[end : end + _AFTER_REACH]):
+        return True
     before = flat[max(0, start - _CUE_REACH) : start]
     book = _last(_BOOK_CUE, before)
     return book != -1 and book > _last(_FLOW_CUE, before)
@@ -115,7 +126,7 @@ def _candidates(text: str, source: str) -> list[OrderValue]:
     flat = " ".join(text.split())
     out: list[OrderValue] = []
     for m in _AMOUNT.finditer(flat):
-        if is_book_figure(flat, m.start()):
+        if is_book_figure(flat, m.start(), m.end()):
             continue
         try:
             amount = float(m.group("num").replace(",", ""))
