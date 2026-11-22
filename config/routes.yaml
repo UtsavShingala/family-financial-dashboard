@@ -1,7 +1,9 @@
 # Every external URL in one place. NSE moves routes without notice (three moved in 2025-26);
 # fixing one is an edit here, not in code. {placeholders} are filled by the collector.
 nse:
-  base: https://www.nseindia.com
+  # Since about 20 Nov 2026 every www.nseindia.com/api/... call answers "301 moved permanently" to
+  # the same path on www.nseindia.in, which serves the same JSON. nsearchives stays on .com.
+  base: https://www.nseindia.in
   warm_path: /option-chain            # any HTML page; the response sets the Akamai cookies
   announcements: /api/corporate-announcements
   board_meetings: /api/corporate-board-meetings
