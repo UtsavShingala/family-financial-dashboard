@@ -148,22 +148,28 @@ def _figures(s, i: Instrument) -> dict | None:
     }
 
 
+# the chart gets the whole history (2020 on, about 1,700 sessions) so 3Y and 5Y views exist and a
+# 200-day average is real at the left edge; the figures above it stay on the last year
+CHART_SESSIONS = 1800
+STATS_SESSIONS = 260
+
+
 def _bars(s, i: Instrument) -> list[dict]:
-    """A year of closes for the chart, from NSE where the company lists there and from BSE where
+    """Daily closes for the chart, from NSE where the company lists there and from BSE where
     it does not. BSE's file has no delivery share or average price, so those stay empty."""
     if i.nse_symbol:
         rows = s.scalars(
             select(DailyBar)
             .where(lineage.bar_filter(s, i.nse_symbol))  # through old tickers after a rename
             .order_by(DailyBar.date.desc())
-            .limit(260)
+            .limit(CHART_SESSIONS)
         ).all()
     else:
         rows = s.scalars(
             select(BseDailyBar)
             .where(BseDailyBar.isin == i.isin)
             .order_by(BseDailyBar.date.desc())
-            .limit(260)
+            .limit(CHART_SESSIONS)
         ).all()
     return [
         {
@@ -279,7 +285,7 @@ def stock_page(symbol: str, filings_limit: int = 60) -> dict | None:
             },
             "figures": _figures(s, i),
             "ownership": _ownership(s, i),
-            "price": price_stats(bars),
+            "price": price_stats(bars[-STATS_SESSIONS:]),
             "bars": bars,
             "filings": filings,
             "other_filings": [

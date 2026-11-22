@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { controlClass, segmentBtn, segmentWrap } from "@/components/ui";
-import { price, shortDate } from "@/lib/format";
+import { dateYear, price } from "@/lib/format";
 import type { Bar } from "@/lib/types";
 
 // Single series, so: no legend (the title names it), a 2px line with a 10% wash, solid hairline
@@ -125,7 +125,7 @@ export function PriceChart({ bars, overlays = [] }: { bars: Bar[]; overlays?: Ov
               fill="var(--ink-3)"
               textAnchor={i === 0 ? "start" : i === last ? "end" : "middle"}
             >
-              {shortDate(pts[i].date)}
+              {dateYear(pts[i].date)}
             </text>
           ))}
           {overlays.map((o) => (
@@ -180,7 +180,7 @@ export function PriceChart({ bars, overlays = [] }: { bars: Bar[]; overlays?: Ov
               transform: tipAbove ? "translateY(-100%)" : undefined,
             }}
           >
-            <div className="text-ink-3">{shortDate(a.date)}</div>
+            <div className="text-ink-3">{dateYear(a.date)}</div>
             <div className="text-lg font-bold tracking-tight">{price(a.close)}</div>
             {a.deliv_pct !== null && <div className="text-ink-3">{a.deliv_pct.toFixed(0)}% taken for delivery</div>}
           </div>
@@ -203,7 +203,7 @@ export function PriceChart({ bars, overlays = [] }: { bars: Bar[]; overlays?: Ov
             <tbody>
               {[...pts].reverse().map((b) => (
                 <tr key={b.date} className="border-t border-line">
-                  <td className="px-4 py-2">{shortDate(b.date)}</td>
+                  <td className="px-4 py-2">{dateYear(b.date)}</td>
                   <td className="px-4 py-2">{price(b.close)}</td>
                   <td className="px-4 py-2">{price(b.high)}</td>
                   <td className="px-4 py-2">{price(b.low)}</td>
@@ -275,7 +275,7 @@ export function swingLevels(
 }
 
 // --- range control -------------------------------------------------------------------------
-// The page already holds about a year of closes, so a range is a slice of what is in hand: no
+// The page holds the whole price history (2020 on), so a range is a slice of what is in hand: no
 // second request, and switching is instant. "Custom" is two dates over the same data.
 
 const RANGES: { v: string; label: string; days: number | null }[] = [
@@ -284,6 +284,8 @@ const RANGES: { v: string; label: string; days: number | null }[] = [
   { v: "3m", label: "3M", days: 91 },
   { v: "6m", label: "6M", days: 182 },
   { v: "1y", label: "1Y", days: 365 },
+  { v: "3y", label: "3Y", days: 1096 },
+  { v: "5y", label: "5Y", days: 1827 },
   { v: "custom", label: "Custom", days: null },
 ];
 
