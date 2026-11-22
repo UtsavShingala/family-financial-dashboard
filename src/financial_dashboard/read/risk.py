@@ -18,6 +18,7 @@ from sqlalchemy import select
 
 from financial_dashboard.db.models import Holding, Instrument
 from financial_dashboard.db.session import session
+from financial_dashboard.portfolio import garch
 from financial_dashboard.portfolio import risk as rk
 from financial_dashboard.portfolio import simulate as sim
 from financial_dashboard.read.events import display_symbol
@@ -199,6 +200,7 @@ def _build_risk(b: Basket) -> dict:
                 ),
                 "from": b.days[first].isoformat(),
                 "sessions": int(own.sum()),
+                "volatility": garch.as_dict(garch.from_prices(b.prices[:, j])),
                 "filled": j in filled,
                 "drawdown": _dd_dict(rk.drawdown(b.prices[first:, j]), b.days[first:]),
                 "moves_with": [b.symbols[use[k]] for k in rk.top_partners(corr, n)],

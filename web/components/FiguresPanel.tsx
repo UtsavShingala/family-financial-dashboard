@@ -38,7 +38,7 @@ export function FiguresPanel({
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <span className="t-overline">The company&apos;s figures</span>
         <span className="t-meta">
-          {f.basis === "consolidated" ? "group accounts" : "the company alone"} · last twelve months · BSE
+          {f.basis === "consolidated" ? "group accounts" : "the company alone"} · last twelve months · {f.source === "NSE" ? "NSE results" : "BSE"}
         </span>
       </div>
       <div className="mt-3 grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3 lg:grid-cols-6">
@@ -63,7 +63,7 @@ export function FiguresPanel({
       </div>
       {ownership && <OwnershipLine o={ownership} />}
       <p className="t-meta mt-3">
-        BSE&apos;s own figures from the last four quarters. They say what the company has earned, not what it will
+        {f.source === "NSE" ? "Figures from the company’s last four quarterly results filed with NSE" : "BSE’s own figures from the last four quarters"}. They say what the company has earned, not what it will
         earn, and they are one input to the status beside them — never the whole story.
       </p>
     </div>

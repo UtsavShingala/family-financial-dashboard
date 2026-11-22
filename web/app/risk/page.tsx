@@ -6,6 +6,7 @@ import { DrawdownChart } from "@/components/DrawdownChart";
 import { FanChart } from "@/components/FanChart";
 import { Info } from "@/components/Icons";
 import { MoodBadge } from "@/components/MoodBadge";
+import { sigmaLine } from "@/components/VolatilityNote";
 import { CardSkeletons, Empty, ErrorNote } from "@/components/States";
 import { Card, Chip, PageHeader, SectionTitle, StatTile, segmentBtn, segmentWrap } from "@/components/ui";
 import { useApi } from "@/components/useApi";
@@ -225,6 +226,11 @@ function Holdings({ r }: { r: RiskResponse }) {
               <div>
                 <div className="t-overline md:hidden">Yearly swing</div>
                 <div className="font-semibold tabular-nums">{h.vol_pct !== null ? `${h.vol_pct.toFixed(0)}%` : "—"}</div>
+                {h.volatility && (
+                  <div className={`text-[0.75rem] leading-snug ${Math.abs(h.volatility.today_sigma) >= 2 ? "font-semibold text-warn-ink" : "text-ink-3"}`} title={sigmaLine(h.volatility)}>
+                    now ±{h.volatility.now_pct.toFixed(1)}%/day · last {Math.abs(h.volatility.today_sigma).toFixed(1)}σ
+                  </div>
+                )}
               </div>
               <div>
                 <div className="t-overline md:hidden">Next to market</div>

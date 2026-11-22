@@ -117,6 +117,7 @@ export interface StockPage {
     deliv_pct_avg20: number | null;
     close_vs_vwap_pct: number | null;
   } | null;
+  volatility?: Volatility | null;
   bars: Bar[];
   filings: FilingEvent[];
   other_filings: {
@@ -262,6 +263,7 @@ export interface Ownership {
 export interface Figures {
   as_of: string;
   basis: string | null;
+  source?: "NSE" | "BSE";
   eps: number | null;
   pe: number | null;
   pb: number | null;
@@ -517,6 +519,7 @@ export interface RiskHolding {
   from: string;
   sessions: number;
   filled: boolean;
+  volatility?: Volatility | null;
   drawdown: Drawdown | null;
   moves_with: string[];
 }
@@ -708,4 +711,16 @@ export interface RuleRecords {
   params: { from: string; to: string; months: number; universe: number; cases: number; trail_points: number; fall_pct: number; split: string; benchmark: string; symbols: number } | null;
   summary: Record<string, RuleSummary>;
   rows: RuleScore[];
+}
+
+export interface Volatility {
+  now_pct: number;
+  long_run_pct: number;
+  today_move_pct: number;
+  today_sigma: number;
+  words: string;
+  half_life_days: number | null;
+  alpha: number;
+  beta: number;
+  sessions: number;
 }

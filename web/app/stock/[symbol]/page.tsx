@@ -7,6 +7,7 @@ import { EventCard } from "@/components/EventCard";
 import { ArrowDownRight, ArrowUpRight, Calendar, FileText, Minus, Newspaper, Users } from "@/components/Icons";
 import { FiguresPanel } from "@/components/FiguresPanel";
 import { PriceChartPanel } from "@/components/PriceChart";
+import { VolatilityNote } from "@/components/VolatilityNote";
 import { CardSkeletons, Empty, ErrorNote, Honesty } from "@/components/States";
 import { Card, Chip, SectionTitle, StatTile } from "@/components/ui";
 import { useApi } from "@/components/useApi";
@@ -143,6 +144,7 @@ export default function StockPageView({ params }: { params: Promise<{ symbol: st
           <Card className="p-4 sm:p-5">
             <PriceChartPanel bars={data.bars} />
           </Card>
+          {data.volatility && <VolatilityNote v={data.volatility} symbol={data.instrument.symbol ?? ""} />}
         </section>
       )}
 

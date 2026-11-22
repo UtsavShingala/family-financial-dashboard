@@ -370,6 +370,8 @@ def portfolio(owner: str | None = None) -> dict:
                 {
                     "as_of": f.as_of.isoformat(),
                     "basis": f.basis,
+                    # NSE results give EPS, P/E and margin; only BSE's had market value and P/B
+                    "source": "NSE" if f.mcap_cr is None and f.pb is None else "BSE",
                     "eps": f.eps,
                     "pe": f.pe,
                     "pb": f.pb,

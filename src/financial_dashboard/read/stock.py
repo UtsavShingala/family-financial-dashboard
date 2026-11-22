@@ -3,6 +3,7 @@
 from datetime import timedelta
 from statistics import mean
 
+import numpy as np
 from sqlalchemy import func, or_, select
 
 from financial_dashboard.core.time import today_ist
@@ -19,6 +20,7 @@ from financial_dashboard.db.models import (
     Shareholding,
 )
 from financial_dashboard.db.session import session
+from financial_dashboard.portfolio import garch
 from financial_dashboard.read import lineage
 from financial_dashboard.read.events import _base_query, display_symbol, event_dict, pdf_url
 from financial_dashboard.score.moved import MoveCalculator, to_ist
@@ -136,6 +138,8 @@ def _figures(s, i: Instrument) -> dict | None:
     return {
         "as_of": f.as_of.isoformat(),
         "basis": f.basis,
+        # NSE results give EPS, P/E and margin; only BSE's had market value and P/B
+        "source": "NSE" if f.mcap_cr is None and f.pb is None else "BSE",
         "eps": f.eps,
         "pe": f.pe,
         "pb": f.pb,
@@ -211,6 +215,10 @@ def stock_page(symbol: str, filings_limit: int = 60) -> dict | None:
         if i is None:
             return None
         bars = _bars(s, i)
+        # imported here: read.portfolio imports this module for cap_bucket
+        from financial_dashboard.read.portfolio import series_for
+
+        volatility = garch.as_dict(garch.from_prices(np.array(series_for(s, i).values)))
         calc = MoveCalculator(s)
         q = (
             _base_query()
@@ -286,6 +294,7 @@ def stock_page(symbol: str, filings_limit: int = 60) -> dict | None:
             "figures": _figures(s, i),
             "ownership": _ownership(s, i),
             "price": price_stats(bars[-STATS_SESSIONS:]),
+            "volatility": volatility,
             "bars": bars,
             "filings": filings,
             "other_filings": [
