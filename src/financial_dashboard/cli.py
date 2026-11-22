@@ -174,15 +174,6 @@ def reconcile(days: int = typer.Option(7, help="how many days back to verify")) 
         raise typer.Exit(1)
 
 
-@app.command()
-def ipos() -> None:
-    """Refresh NSE's open and upcoming IPOs (a few requests)."""
-    from financial_dashboard.jobs.collect import collect_ipos
-    from financial_dashboard.jobs.runner import run_job
-
-    typer.echo(run_job("ipos", collect_ipos))
-
-
 @app.command("symbol-changes")
 def symbol_changes() -> None:
     """Load NSE's list of ticker renames (one small file), so renamed companies keep their history."""

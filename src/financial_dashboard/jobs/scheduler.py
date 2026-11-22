@@ -37,7 +37,6 @@ JOBS: dict[str, Callable[[], object]] = {
     "holidays": collect.collect_holidays,
     "board_meetings": collect.collect_board_meetings,
     "corporate_actions": collect.collect_corporate_actions,
-    "ipos": collect.collect_ipos,
     "index_closes": collect.collect_index_closes,
     "results": collect.collect_results,
     "deals": collect.collect_deals,
