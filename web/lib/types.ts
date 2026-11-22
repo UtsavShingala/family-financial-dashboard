@@ -642,3 +642,53 @@ export interface ImportPreview {
   counts: { ok: number; unmatched: number; bad: number; skip: number };
   truncated: boolean;
 }
+
+export interface IpoIssue {
+  symbol: string;
+  series: string;
+  company: string;
+  is_sme: boolean;
+  issue_start: string | null;
+  issue_end: string | null;
+  price_low: number | null;
+  price_high: number | null;
+  lot_size: number | null;
+  min_amount: number | null;
+  registrar: string | null;
+  registrar_link: string | null;
+  subscribed_times: number | null;
+  retail_times: number | null;
+  qib_times: number | null;
+  nii_times: number | null;
+  status: "open" | "upcoming" | "closed";
+  allotment_expected: string | null;
+  listing_expected: string | null;
+  allotment_due: boolean;
+  updated_at: string;
+}
+
+export interface IpoApplication {
+  id: number;
+  symbol: string;
+  series: string;
+  company: string;
+  owner: string | null;
+  lots: number;
+  price: number;
+  lot_size: number | null;
+  applied_on: string;
+  status: "applied" | "allotted" | "not_allotted" | "withdrawn";
+  allotted_shares: number | null;
+  note: string | null;
+  issue: IpoIssue | null;
+}
+
+export interface IpoPage {
+  today: string;
+  open: IpoIssue[];
+  upcoming: IpoIssue[];
+  closed: IpoIssue[];
+  applications: IpoApplication[];
+  owners: string[];
+  last_refresh: string | null;
+}

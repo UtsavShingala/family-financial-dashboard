@@ -1,7 +1,8 @@
 """Collector jobs: fetch one source each and upsert it. Logic lives in collect/ and normalise/."""
 
 import logging
-from datetime import date, datetime, timedelta
+import time
+from datetime import UTC, date, datetime, timedelta
 from time import sleep
 
 import polars as pl
@@ -37,6 +38,7 @@ from financial_dashboard.db.models import (
     IndexMember,
     Instrument,
     IntradayBar,
+    IpoIssue,
     MarketFlow,
     MfNav,
     NewsItem,
@@ -262,6 +264,43 @@ def collect_board_meetings(day: date | None = None) -> dict:
     with session() as s:
         n = upsert(s, BoardMeeting, recs, ["symbol", "meeting_date", "purpose"])
     return {"upserted": n}
+
+
+IPO_DETAIL_PAUSE_S = 3.0
+
+
+def collect_ipos(sleep=time.sleep) -> dict:
+    """NSE's open and upcoming IPOs, with each issue's page for lot, registrar and subscription.
+    About two requests plus one per listed issue. An issue that leaves the lists is kept and
+    marked closed, so its allotment day can still be shown."""
+    from financial_dashboard.ipo import nse as ipo_nse
+
+    with NseClient() as c:
+        issues = ipo_nse.parse_list(c.get_json("ipo_current"), "open")
+        sleep(IPO_DETAIL_PAUSE_S)
+        issues += ipo_nse.parse_list(c.get_json("ipo_upcoming"), "upcoming")
+        for issue in issues:
+            sleep(IPO_DETAIL_PAUSE_S)
+            try:
+                detail = c.get_json(
+                    "ipo_detail", {"symbol": issue["symbol"], "series": issue["series"]}
+                )
+            except Exception:  # an issue page that fails must not lose the list
+                log.warning("ipo detail failed for %s", issue["symbol"], exc_info=True)
+                continue
+            issue.update({k: v for k, v in ipo_nse.parse_detail(detail).items() if v is not None})
+    now = datetime.now(UTC)
+    for issue in issues:
+        issue["updated_at"] = now
+    listed = {(x["symbol"], x["series"]) for x in issues}
+    with session() as s:
+        n = upsert(s, IpoIssue, issues, ["symbol", "series"]) if issues else 0
+        closed = 0
+        for row in s.scalars(select(IpoIssue).where(IpoIssue.status != "closed")):
+            if (row.symbol, row.series) not in listed:
+                row.status = "closed"
+                closed += 1
+    return {"listed": len(issues), "upserted": n, "closed": closed}
 
 
 def collect_symbol_changes() -> dict:

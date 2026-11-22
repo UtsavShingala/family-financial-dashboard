@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { Activity, Briefcase, Calendar, FileText, HomeIcon, LogOut, Logo, Newspaper, PanelLeft, Search, Shield, TrendingUp } from "@/components/Icons";
+import { Activity, Briefcase, Calendar, FileText, HomeIcon, LogOut, Logo, Newspaper, PanelLeft, Rocket, Search, Shield, TrendingUp } from "@/components/Icons";
 import { StatusBanner, StatusFooter, statusWords, useStatus } from "@/components/SiteStatus";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { api } from "@/lib/api";
@@ -35,6 +35,7 @@ const GROUPS: { title: string; items: Item[] }[] = [
       { href: "/movers", label: "Movers", short: "Movers", Icon: TrendingUp },
       { href: "/filings", label: "Filings", short: "Filings", Icon: FileText, tab: true },
       { href: "/results", label: "Calendar", short: "Calendar", Icon: Calendar, tab: true },
+      { href: "/ipo", label: "IPOs", short: "IPOs", Icon: Rocket },
       { href: "/search", label: "Search", short: "Search", Icon: Search, railOnly: true },
     ],
   },

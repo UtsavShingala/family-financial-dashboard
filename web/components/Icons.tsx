@@ -151,6 +151,11 @@ export const Shield = (p: P) => (
     <path d="M12 3l7 3v5.5c0 4.4-3 8-7 9.5-4-1.5-7-5.1-7-9.5V6l7-3z" />
   </Svg>
 );
+export const Rocket = (p: P) => (
+  <Svg {...p}>
+    <path d="M5 15c-1.5 1-2 4-2 6 2 0 5-.5 6-2M14 4c3-1 5-1 6 0 1 1 1 3 0 6l-6 6-6-6 6-6zM9 14l-3 1-2-2 1-3M14 10a1 1 0 1 0 0-2 1 1 0 0 0 0 2z" />
+  </Svg>
+);
 export const TrendingUp = (p: P) => (
   <Svg {...p}>
     <path d="M3 17l6-6 4 4 8-8M15 7h6v6" />

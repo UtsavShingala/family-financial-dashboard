@@ -8,6 +8,7 @@ from financial_dashboard.db.models.filings import (
     EventOutcome,
     JobRun,
 )
+from financial_dashboard.db.models.ipo import IpoApplication, IpoIssue
 from financial_dashboard.db.models.market import (
     BoardMeeting,
     BseDailyBar,
@@ -41,6 +42,8 @@ __all__ = [
     "EventOutcome",
     "Fundamental",
     "Holding",
+    "IpoApplication",
+    "IpoIssue",
     "Sale",
     "Holiday",
     "IndexMember",
