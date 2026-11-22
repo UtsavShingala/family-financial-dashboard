@@ -231,6 +231,9 @@ export interface Position {
   day_change_pct: number | null;
   weight_pct: number | null;
   lots: Lot[];
+  sales: SaleRow[];
+  realised_pnl: number | null;
+  dividends: number | null;
   health: Observation[];
   action: SuggestedAction;
   figures: Figures | null;
@@ -286,8 +289,35 @@ export interface PortfolioResponse {
     day_change_pct: number | null;
     unpriced_positions: number;
     unpriced_invested: number;
+    realised_pnl: number;
+    dividends: number;
+    xirr_pct: number | null;
+    xirr_missing: string | null;
+    sales_count: number;
   };
   positions: Position[];
+  closed: ClosedPosition[];
+  dividends: { isin: string; symbol: string | null; ex_date: string; per_share: number; qty: number; amount: number }[];
+  dividends_since: string;
+}
+
+export interface SaleRow {
+  id: number;
+  owner: string | null;
+  qty: number;
+  price: number;
+  sold_on: string;
+  note: string | null;
+}
+
+export interface ClosedPosition {
+  isin: string;
+  symbol: string | null;
+  name: string;
+  lots: Lot[];
+  sales: SaleRow[];
+  realised_pnl: number | null;
+  dividends: number | null;
 }
 
 export interface PerformanceResponse {

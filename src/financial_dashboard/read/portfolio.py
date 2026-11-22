@@ -1,6 +1,7 @@
 """The portfolio page: every holding priced at the last close, one line per company."""
 
-from dataclasses import asdict
+import logging
+from dataclasses import asdict, dataclass
 from datetime import date, timedelta
 
 from sqlalchemy import func, or_, select
@@ -13,13 +14,16 @@ from financial_dashboard.db.models import (
     BoardMeeting,
     BseDailyBar,
     BulkBlockDeal,
+    CorporateAction,
     DailyBar,
     Fundamental,
     Holding,
     Instrument,
+    Sale,
     Shareholding,
 )
 from financial_dashboard.db.session import session
+from financial_dashboard.portfolio import ledger
 from financial_dashboard.portfolio.action import decide
 from financial_dashboard.portfolio.health import HoldingFacts, check
 from financial_dashboard.portfolio.holdings import Lot, Quote, add_weights, position, totals
@@ -33,6 +37,8 @@ from financial_dashboard.portfolio.performance import (
 from financial_dashboard.read.calendar import is_results_meeting
 from financial_dashboard.read.events import display_symbol
 from financial_dashboard.read.stock import cap_bucket
+
+log = logging.getLogger(__name__)
 
 
 def _quote(s, i: Instrument) -> Quote | None:
@@ -110,21 +116,120 @@ def _ownership(s) -> dict[str, list[Shareholding]]:
     return out
 
 
+@dataclass
+class Book:
+    """Purchases and sales of the family (or one owner), with sales already matched FIFO."""
+
+    owners: list[str]
+    instruments: dict[str, Instrument]
+    lots: list[Lot]  # every purchase as entered
+    sales: list[ledger.Sale]
+    open_lots: list[Lot]  # what is still held after the sales
+    matched: list[ledger.Matched]
+
+
+def book(s, owner: str | None = None) -> Book:
+    rows = s.execute(
+        select(Holding, Instrument)
+        .join(Instrument, Instrument.isin == Holding.isin)
+        .order_by(Holding.buy_date, Holding.id)
+    ).all()
+    owners = sorted({h.owner for h, _ in rows if h.owner})
+    if owner:
+        rows = [(h, i) for h, i in rows if h.owner == owner]
+    lots = [Lot(h.id, h.isin, h.qty, h.buy_price, h.owner, h.buy_date, h.note) for h, _ in rows]
+    sales = [
+        ledger.Sale(x.id, x.isin, x.qty, x.price, x.sold_on, x.owner, x.note)
+        for x in s.scalars(select(Sale).order_by(Sale.sold_on, Sale.id))
+        if not owner or x.owner == owner
+    ]
+    try:
+        open_lots, matched = ledger.apply_sales(lots, sales)
+    except ledger.LedgerError:
+        log.warning("a sale is bigger than the purchases it matches; counted as far as they go")
+        open_lots, matched = ledger.apply_sales(lots, sales, strict=False)
+    return Book(owners, {i.isin: i for _, i in rows}, lots, sales, open_lots, matched)
+
+
+def _lot_dict(lot: Lot) -> dict:
+    return {
+        "id": lot.id,
+        "owner": lot.owner,
+        "qty": lot.qty,
+        "buy_price": lot.buy_price,
+        "buy_date": lot.buy_date.isoformat() if lot.buy_date else None,
+        "note": lot.note,
+    }
+
+
+def _dividend_actions(s, isins: set[str]) -> list[tuple[str, date, str]]:
+    """(isin, ex-date, subject) of corporate actions for these companies, matched by ISIN or by
+    NSE symbol (some rows arrive without an ISIN)."""
+    if not isins:
+        return []
+    sym = dict(
+        s.execute(
+            select(Instrument.nse_symbol, Instrument.isin).where(
+                Instrument.isin.in_(isins), Instrument.nse_symbol.is_not(None)
+            )
+        ).all()
+    )
+    rows = s.execute(
+        select(
+            CorporateAction.isin,
+            CorporateAction.symbol,
+            CorporateAction.ex_date,
+            CorporateAction.subject,
+        )
+        .where(or_(CorporateAction.isin.in_(isins), CorporateAction.symbol.in_(list(sym))))
+        .where(CorporateAction.subject.ilike("%dividend%"))
+    ).all()
+    seen, out = set(), []
+    for isin, symbol, ex, subject in rows:
+        key = (isin if isin in isins else sym.get(symbol), ex, subject)
+        if key[0] and key not in seen:
+            seen.add(key)
+            out.append(key)
+    return out
+
+
 def portfolio(owner: str | None = None) -> dict:
     with session() as s:
-        rows = s.execute(
-            select(Holding, Instrument)
-            .join(Instrument, Instrument.isin == Holding.isin)
-            .order_by(Holding.buy_date, Holding.id)
-        ).all()
-        owners = sorted({h.owner for h, _ in rows if h.owner})
-        if owner:
-            rows = [(h, i) for h, i in rows if h.owner == owner]
+        b = book(s, owner)
+        owners = b.owners
+        today = today_ist()
+        payouts = ledger.dividends(b.lots, b.sales, _dividend_actions(s, set(b.instruments)), today)
+        realised: dict[str, float] = {}
+        lot_isin = {lot.id: lot.isin for lot in b.lots}
+        for m in b.matched:
+            realised[lot_isin[m.lot_id]] = realised.get(lot_isin[m.lot_id], 0.0) + m.profit
+        divs: dict[str, float] = {}
+        for x in payouts:
+            divs[x.isin] = divs.get(x.isin, 0.0) + x.amount
 
         by_isin: dict[str, tuple[Instrument, list[Lot]]] = {}
-        for h, i in rows:
-            lot = Lot(h.id, h.isin, h.qty, h.buy_price, h.owner, h.buy_date, h.note)
-            by_isin.setdefault(h.isin, (i, []))[1].append(lot)
+        for lot in b.open_lots:
+            by_isin.setdefault(lot.isin, (b.instruments[lot.isin], []))[1].append(lot)
+
+        def extras(isin: str) -> dict:
+            return {
+                # the purchases as entered, for editing; quantities above are what is still held
+                "lots": [_lot_dict(lot) for lot in b.lots if lot.isin == isin],
+                "sales": [
+                    {
+                        "id": x.id,
+                        "owner": x.owner,
+                        "qty": x.qty,
+                        "price": x.price,
+                        "sold_on": x.sold_on.isoformat(),
+                        "note": x.note,
+                    }
+                    for x in b.sales
+                    if x.isin == isin
+                ],
+                "realised_pnl": round(realised[isin], 2) if isin in realised else None,
+                "dividends": round(divs[isin], 2) if isin in divs else None,
+            }
 
         positions = []
         for i, lots in by_isin.values():
@@ -138,23 +243,18 @@ def portfolio(owner: str | None = None) -> dict:
                 is_illiquid=i.is_illiquid,
                 cap_bucket=cap_bucket(i.mcap_cr),
                 industry=i.industry,
-                lots=[
-                    {
-                        "id": lot.id,
-                        "owner": lot.owner,
-                        "qty": lot.qty,
-                        "buy_price": lot.buy_price,
-                        "buy_date": lot.buy_date.isoformat() if lot.buy_date else None,
-                        "note": lot.note,
-                    }
-                    for lot in lots
-                ],
+                **extras(i.isin),
             )
             positions.append(p)
+        # companies sold completely: no position any more, but their profit is real
+        closed = [
+            {"isin": isin, "symbol": display_symbol(i), "name": i.name, **extras(isin)}
+            for isin, i in b.instruments.items()
+            if isin not in by_isin
+        ]
 
         add_weights(positions)
         bench = _series(s, BENCHMARK_SYMBOL)
-        today = today_ist()
         figures = _fundamentals(s)
         industry_pe = _industry_pe(s, figures)
         owners_by_isin = _ownership(s)
@@ -195,7 +295,60 @@ def portfolio(owner: str | None = None) -> dict:
             p["action"] = asdict(decide(observations, p["weight_pct"], priced))
 
     positions.sort(key=lambda p: (p["value"] is None, -(p["value"] or p["invested"])))
-    return {"owner": owner, "owners": owners, "totals": totals(positions), "positions": positions}
+    t = totals(positions)
+    t.update(_returns(b, positions, payouts, today))
+    return {
+        "owner": owner,
+        "owners": owners,
+        "totals": t,
+        "positions": positions,
+        "closed": closed,
+        "dividends": [
+            {
+                "isin": x.isin,
+                "symbol": display_symbol(b.instruments[x.isin]),
+                "ex_date": x.ex_date.isoformat(),
+                "per_share": x.per_share,
+                "qty": x.qty,
+                "amount": round(x.amount, 2),
+            }
+            for x in reversed(payouts)
+        ],
+        "dividends_since": DIVIDENDS_SINCE,
+    }
+
+
+# corporate actions (and so dividends) are on record from this day; earlier ones are not counted
+DIVIDENDS_SINCE = "2026-08-19"
+
+
+def _returns(b: Book, positions: list[dict], payouts: list, today: date) -> dict:
+    """Realised profit, dividends, and XIRR when every purchase has a date."""
+    realised = sum(m.profit for m in b.matched)
+    dividends = sum(x.amount for x in payouts)
+    undated = sum(1 for lot in b.lots if lot.buy_date is None)
+    unpriced = any(p["value"] is None for p in positions)
+    rate, why = None, None
+    if not b.lots:
+        why = "no purchases"
+    elif undated:
+        why = f"{undated} of {len(b.lots)} purchases have no buy date"
+    elif unpriced:
+        why = "a holding has no price"
+    else:
+        flows = [(lot.buy_date, -lot.qty * lot.buy_price) for lot in b.lots]
+        flows += [(x.sold_on, x.qty * x.price) for x in b.sales]
+        flows += [(x.ex_date, x.amount) for x in payouts]
+        flows.append((today, sum(p["value"] for p in positions)))
+        rate = ledger.xirr(flows)
+        why = None if rate is not None else "not enough time between the first purchase and today"
+    return {
+        "realised_pnl": round(realised, 2),
+        "dividends": round(dividends, 2),
+        "xirr_pct": round(rate * 100, 2) if rate is not None else None,
+        "xirr_missing": why,
+        "sales_count": len(b.sales),
+    }
 
 
 # A Nifty 50 index fund that trades like a share, so its price is already in daily_bar. It is
@@ -237,13 +390,9 @@ def _series(s, symbol: str) -> Series:
 def performance(owner: str | None = None) -> dict:
     """Value over time, period returns of today's holdings, and the same money in the index."""
     with session() as s:
-        rows = s.execute(
-            select(Holding, Instrument).join(Instrument, Instrument.isin == Holding.isin)
-        ).all()
-        if owner:
-            rows = [(h, i) for h, i in rows if h.owner == owner]
-        lots = [Lot(h.id, h.isin, h.qty, h.buy_price, h.owner, h.buy_date, h.note) for h, _ in rows]
-        series = {i.isin: series_for(s, i) for _, i in rows}
+        b = book(s, owner)
+        lots = b.open_lots  # today's holdings: what is still held after sales
+        series = {isin: series_for(s, i) for isin, i in b.instruments.items()}
         bench = _series(s, BENCHMARK_SYMBOL)
 
     series = {k: v for k, v in series.items() if v}

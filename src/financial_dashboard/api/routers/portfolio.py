@@ -29,6 +29,15 @@ class NewLotIn(LotIn):
     isin: str = Field(min_length=12, max_length=12)
 
 
+class SaleIn(BaseModel):
+    isin: str = Field(min_length=12, max_length=12)
+    qty: float = Field(gt=0)
+    price: float = Field(gt=0)
+    sold_on: date
+    owner: str | None = Field(default=None, max_length=40)
+    note: str | None = Field(default=None, max_length=200)
+
+
 class DateIn(BaseModel):
     id: int
     buy_date: date | None = None
@@ -122,6 +131,21 @@ def import_holdings(body: ImportIn) -> dict:
     return result
 
 
+@router.post("/sales", status_code=201)
+def add_sale(body: SaleIn) -> dict:
+    try:
+        return {"id": holdings.add_sale(**body.model_dump(), today=today_ist())}
+    except holdings.HoldingError as e:
+        raise HTTPException(status_code=422, detail=str(e)) from e
+
+
+@router.delete("/sales/{sale_id}")
+def delete_sale(sale_id: int) -> dict:
+    if not holdings.delete_sale(sale_id):
+        raise HTTPException(status_code=404, detail="no such sale")
+    return {"ok": True}
+
+
 @router.patch("/holdings/dates")
 def set_buy_dates(body: DatesIn) -> dict:
     """Buy dates for many purchases at once, from the "Add buy dates" panel."""
@@ -145,6 +169,10 @@ def update_holding(holding_id: int, body: LotIn) -> dict:
 
 @router.delete("/holdings/{holding_id}")
 def delete_holding(holding_id: int) -> dict:
-    if not holdings.delete(holding_id):
+    try:
+        found = holdings.delete(holding_id)
+    except holdings.HoldingError as e:  # a recorded sale still needs this purchase
+        raise HTTPException(status_code=422, detail=str(e)) from e
+    if not found:
         raise HTTPException(status_code=404, detail="no such holding")
     return {"ok": True}

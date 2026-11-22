@@ -12,6 +12,8 @@ import { FiguresPanel } from "@/components/FiguresPanel";
 import { HealthList } from "@/components/HealthList";
 import { ArrowDownRight, ArrowUpRight, Minus } from "@/components/Icons";
 import { PerformancePanel } from "@/components/PerformancePanel";
+import { ReturnsStrip } from "@/components/ReturnsStrip";
+import { SalesBlock } from "@/components/SalesBlock";
 import { CardSkeletons, Empty, ErrorNote, Honesty } from "@/components/States";
 import { Card, Chip, PageHeader, SectionTitle, StatTile, controlClass, segmentBtn, segmentWrap } from "@/components/ui";
 import { useApi } from "@/components/useApi";
@@ -116,10 +118,18 @@ function PositionRow({
   const [editing, setEditing] = useState<Lot | null>(null);
   const [confirming, setConfirming] = useState<number | null>(null);
 
+  const [removeError, setRemoveError] = useState<string | null>(null);
   async function remove(id: number) {
-    await api(`/portfolio/holdings/${id}`, { method: "DELETE" }).catch(() => undefined);
-    setConfirming(null);
-    onChanged();
+    setRemoveError(null);
+    try {
+      await api(`/portfolio/holdings/${id}`, { method: "DELETE" });
+      onChanged();
+    } catch (e) {
+      // e.g. a recorded sale needs this purchase: say so instead of silently doing nothing
+      setRemoveError(e instanceof Error ? e.message : "could not delete");
+    } finally {
+      setConfirming(null);
+    }
   }
 
   return (
@@ -249,6 +259,15 @@ function PositionRow({
               </div>
             ),
           )}
+          {removeError && <p className="text-sm text-down">{removeError}</p>}
+          <SalesBlock
+            isin={p.isin}
+            sales={p.sales}
+            realised={p.realised_pnl}
+            owners={owners}
+            defaultOwner={p.lots[0]?.owner ?? null}
+            onChanged={onChanged}
+          />
         </div>
       )}
     </li>
@@ -324,7 +343,7 @@ export default function PortfolioPage() {
 
       {dating && data && (
         <BuyDatesPanel
-          positions={data.positions}
+          positions={[...data.positions, ...data.closed]}
           onClose={() => setDating(false)}
           onSaved={reload}
         />
@@ -381,6 +400,8 @@ export default function PortfolioPage() {
                   <StatTile label="Last session" value={signedRupees(t.day_change)} tone={tone(t.day_change)} hint={`${pct(t.day_change_pct, 2)} in one day`} />
                 </div>
               </Card>
+
+              <ReturnsStrip data={data} />
 
               {t.unpriced_positions > 0 && (
                 <p className="t-meta">

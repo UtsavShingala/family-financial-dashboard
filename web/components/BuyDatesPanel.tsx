@@ -25,7 +25,15 @@ interface Row {
   date: string | null;
 }
 
-export function BuyDatesPanel({ positions, onClose, onSaved }: { positions: Position[]; onClose: () => void; onSaved: () => void }) {
+export function BuyDatesPanel({
+  positions,
+  onClose,
+  onSaved,
+}: {
+  positions: Pick<Position, "symbol" | "name" | "lots">[];
+  onClose: () => void;
+  onSaved: () => void;
+}) {
   const rows: Row[] = positions
     .flatMap((p) =>
       p.lots.map((l) => ({ id: l.id, symbol: p.symbol ?? p.name, owner: l.owner, qty: l.qty, buyPrice: l.buy_price, date: l.buy_date })),

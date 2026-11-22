@@ -22,3 +22,21 @@ class Holding(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, nullable=False
     )
+
+
+class Sale(Base):
+    """One sale. It is matched against the purchases of the same company and owner, oldest first,
+    which gives the profit realised and leaves the shares still held."""
+
+    __tablename__ = "sale"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    isin: Mapped[str] = mapped_column(ForeignKey("instrument.isin"), index=True, nullable=False)
+    owner: Mapped[str | None] = mapped_column(String(40))
+    qty: Mapped[float] = mapped_column(Float, nullable=False)
+    price: Mapped[float] = mapped_column(Float, nullable=False)
+    sold_on: Mapped[date] = mapped_column(Date, nullable=False)
+    note: Mapped[str | None] = mapped_column(String(200))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, nullable=False
+    )

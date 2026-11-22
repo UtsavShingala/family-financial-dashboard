@@ -24,7 +24,7 @@ from financial_dashboard.db.models.market import (
     NewsItem,
     Shareholding,
 )
-from financial_dashboard.db.models.portfolio import Holding
+from financial_dashboard.db.models.portfolio import Holding, Sale
 
 __all__ = [
     "Announcement",
@@ -39,6 +39,7 @@ __all__ = [
     "EventOutcome",
     "Fundamental",
     "Holding",
+    "Sale",
     "Holiday",
     "IndexMember",
     "Instrument",

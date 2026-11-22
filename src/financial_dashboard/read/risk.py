@@ -21,7 +21,7 @@ from financial_dashboard.db.session import session
 from financial_dashboard.portfolio import risk as rk
 from financial_dashboard.portfolio import simulate as sim
 from financial_dashboard.read.events import display_symbol
-from financial_dashboard.read.portfolio import BENCHMARK_NAME, benchmark_series, series_for
+from financial_dashboard.read.portfolio import BENCHMARK_NAME, benchmark_series, book, series_for
 
 # Named episodes for the stress replay. Each is used only once the price history reaches back
 # to it, so these appear by themselves after a longer backfill.
@@ -57,15 +57,11 @@ class Basket:
 
 def _load(owner: str | None) -> Basket | None:
     with session() as s:
-        rows = s.execute(
-            select(Holding, Instrument).join(Instrument, Instrument.isin == Holding.isin)
-        ).all()
-        if owner:
-            rows = [(h, i) for h, i in rows if h.owner == owner]
+        b = book(s, owner)
         by_isin: dict[str, tuple[Instrument, float]] = {}
-        for h, i in rows:
-            inst, q = by_isin.get(h.isin, (i, 0.0))
-            by_isin[h.isin] = (inst, q + h.qty)
+        for lot in b.open_lots:  # what is still held after sales
+            inst, q = by_isin.get(lot.isin, (b.instruments[lot.isin], 0.0))
+            by_isin[lot.isin] = (inst, q + lot.qty)
         series = {isin: series_for(s, i) for isin, (i, _) in by_isin.items()}
         bench = benchmark_series(s)
     if not by_isin or not bench:

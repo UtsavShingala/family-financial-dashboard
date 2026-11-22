@@ -10,7 +10,7 @@ from datetime import date
 from sqlalchemy import delete as sql_delete
 from sqlalchemy import select
 
-from financial_dashboard.db.models import Holding, Instrument
+from financial_dashboard.db.models import Holding, Instrument, Sale
 from financial_dashboard.db.session import session
 
 
@@ -129,6 +129,28 @@ def add(
         return h.id
 
 
+def _check_sales_covered(s, isins: set[str]) -> None:
+    """After a change in session `s` (flushed, not committed): every recorded sale of these
+    companies must still be covered by purchases. Raises HoldingError, which rolls it back."""
+    from financial_dashboard.portfolio import ledger
+
+    s.flush()
+    lots = [
+        Lot(h.id, h.isin, h.qty, h.buy_price, h.owner, h.buy_date)
+        for h in s.scalars(select(Holding).where(Holding.isin.in_(isins)))
+    ]
+    sales = [
+        ledger.Sale(x.id, x.isin, x.qty, x.price, x.sold_on, x.owner)
+        for x in s.scalars(select(Sale).where(Sale.isin.in_(isins)))
+    ]
+    try:
+        ledger.apply_sales(lots, sales)
+    except ledger.LedgerError as e:
+        raise HoldingError(
+            "a recorded sale would sell more shares than were bought; change the sale first"
+        ) from e
+
+
 def update(
     holding_id: int,
     qty: float,
@@ -144,6 +166,7 @@ def update(
             return False
         for k, v in {**fields, "buy_date": buy_date}.items():
             setattr(h, k, v)
+        _check_sales_covered(s, {h.isin})
         return True
 
 
@@ -179,7 +202,60 @@ def import_lots(lots: list[NewLot], owner: str | None, replace: bool, note: str 
             same = Holding.owner.is_(None) if tag is None else Holding.owner == tag
             removed = s.execute(sql_delete(Holding).where(same)).rowcount or 0
         s.add_all(Holding(**r) for r in rows)
+        _check_sales_covered(s, {x.isin for x in lots} | set(s.scalars(select(Sale.isin))))
     return {"added": len(rows), "removed": removed}
+
+
+def add_sale(
+    isin: str,
+    qty: float,
+    price: float,
+    sold_on: date,
+    today: date,
+    owner: str | None = None,
+    note: str | None = None,
+) -> int:
+    """Record a sale, after checking that this owner held enough shares to sell."""
+    from financial_dashboard.portfolio import ledger  # ledger builds on Lot, defined above
+
+    fields = _clean(qty, price, owner, note)
+    if sold_on > today:
+        raise HoldingError("the sale date is in the future")
+    with session() as s:
+        lots = [
+            Lot(h.id, h.isin, h.qty, h.buy_price, h.owner, h.buy_date)
+            for h in s.scalars(select(Holding).where(Holding.isin == isin))
+        ]
+        sales = [
+            ledger.Sale(x.id, x.isin, x.qty, x.price, x.sold_on, x.owner)
+            for x in s.scalars(select(Sale).where(Sale.isin == isin))
+        ]
+        new = ledger.Sale(0, isin, fields["qty"], fields["buy_price"], sold_on, fields["owner"])
+        try:
+            ledger.apply_sales(lots, [*sales, new])
+        except ledger.LedgerError as e:
+            who = fields["owner"] or "the untagged purchases"
+            raise HoldingError(f"{who} did not hold enough shares to sell {qty:g}") from e
+        row = Sale(
+            isin=isin,
+            owner=fields["owner"],
+            qty=fields["qty"],
+            price=fields["buy_price"],
+            sold_on=sold_on,
+            note=fields["note"],
+        )
+        s.add(row)
+        s.flush()
+        return row.id
+
+
+def delete_sale(sale_id: int) -> bool:
+    with session() as s:
+        row = s.get(Sale, sale_id)
+        if row is None:
+            return False
+        s.delete(row)
+        return True
 
 
 def check_dates(dates: dict[int, date | None], today: date) -> None:
@@ -209,4 +285,5 @@ def delete(holding_id: int) -> bool:
         if h is None:
             return False
         s.delete(h)
+        _check_sales_covered(s, {h.isin})
         return True
