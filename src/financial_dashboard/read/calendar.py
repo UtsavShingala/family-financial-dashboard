@@ -10,6 +10,7 @@ from financial_dashboard.db.models import (
     BoardMeeting,
     CorporateAction,
     EventOutcome,
+    ExpectedMoveRecord,
     Instrument,
 )
 from financial_dashboard.db.session import session
@@ -20,6 +21,18 @@ RESULT_WORDS = ("result", "financial", "quarter", "audited", "unaudited")
 def is_results_meeting(purpose: str | None, description: str | None) -> bool:
     text = f"{purpose or ''} {description or ''}".lower()
     return any(w in text for w in RESULT_WORDS)
+
+
+def _priced(e) -> dict | None:
+    """The options market's expected move around a results meeting, if it was read."""
+    if e is None:
+        return None
+    return {
+        "move_pct": e.move_pct,
+        "event_move_pct": e.event_move_pct,
+        "iv_pct": e.iv_pct,
+        "expiry": e.expiry.isoformat(),
+    }
 
 
 def _round(v: float | None) -> float | None:
@@ -88,9 +101,19 @@ def upcoming(
                 )
             )
         rows = s.execute(mq).all()
-        last = _last_results(
-            s, {i.isin for m, i in rows if i and is_results_meeting(m.purpose, m.description)}
-        )
+        results_isins = {
+            i.isin for m, i in rows if i and is_results_meeting(m.purpose, m.description)
+        }
+        last = _last_results(s, results_isins)
+        priced = {
+            (e.isin, e.results_date): e
+            for e in s.scalars(
+                select(ExpectedMoveRecord).where(
+                    ExpectedMoveRecord.isin.in_(results_isins or {"-"}),
+                    ExpectedMoveRecord.as_of >= today - timedelta(days=3),
+                )
+            )
+        }
         meetings = []
         for m, i in rows:
             results = is_results_meeting(m.purpose, m.description)
@@ -108,6 +131,9 @@ def upcoming(
                     "description": m.description,
                     "is_results": results,
                     "last_results": last.get(i.isin) if (results and i) else None,
+                    "expected_move": _priced(priced.get((i.isin, m.meeting_date)))
+                    if (results and i)
+                    else None,
                 }
             )
         aq = (

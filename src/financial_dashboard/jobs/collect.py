@@ -5,6 +5,7 @@ import time
 from datetime import date, datetime, timedelta
 from time import sleep
 
+import numpy as np
 import polars as pl
 from sqlalchemy import delete, select, update
 
@@ -32,6 +33,7 @@ from financial_dashboard.db.models import (
     BulkBlockDeal,
     CorporateAction,
     DailyBar,
+    ExpectedMoveRecord,
     Fundamental,
     Holding,
     Holiday,
@@ -419,6 +421,129 @@ def collect_results(sleep=time.sleep, symbols: list[str] | None = None) -> dict:
         "written": written,
         "failed": ",".join(failed),
     }
+
+
+OPTIONS_PAUSE_S = 3.0
+EXPECTED_MOVE_HORIZON_DAYS = 10
+MIN_DAYS_TO_EXPIRY = 3
+
+
+def collect_expected_moves(
+    symbols: list[str] | None = None, sleep=time.sleep, horizon: int = EXPECTED_MOVE_HORIZON_DAYS
+) -> dict:
+    """What the options market expects around results, for holdings with options.
+
+    By default only holdings with a results meeting in the next `horizon` days: two requests
+    each (expiry dates, then that expiry's chain), so most evenings ask nothing. Agreed with
+    Utsav on 22 Nov 2026. `symbols` runs it for named stocks instead, with no results date.
+    """
+    from financial_dashboard.portfolio import garch, options
+    from financial_dashboard.read import calendar, home
+    from financial_dashboard.read.portfolio import series_for
+
+    today = today_ist()
+    if symbols is None:
+        isins, syms = home.held()
+        meetings = calendar.upcoming(days=horizon, results_only=True, isins=isins, symbols=syms)[
+            "meetings"
+        ]
+        targets = {m["symbol"]: date.fromisoformat(m["meeting_date"]) for m in meetings}
+    else:
+        targets = dict.fromkeys(symbols)
+    done, skipped = [], {}
+    first = True
+    with NseClient() as c:
+        for sym, results_on in targets.items():
+            if not first:
+                sleep(OPTIONS_PAUSE_S)
+            first = False
+            info = c.get_json("option_expiries", {"symbol": sym}) or {}
+            expiries = sorted(
+                d for d in (_parse_dmy_safe(x) for x in info.get("expiryDates") or []) if d
+            )
+            after = results_on or today + timedelta(days=MIN_DAYS_TO_EXPIRY)
+            expiry = next(
+                (d for d in expiries if d >= after and (d - today).days >= MIN_DAYS_TO_EXPIRY), None
+            )
+            if expiry is None:
+                skipped[sym] = "no options" if not expiries else "no expiry after the results"
+                continue
+            sleep(OPTIONS_PAUSE_S)
+            chain = (
+                c.get_json(
+                    "option_chain",
+                    {"type": "Equity", "symbol": sym, "expiry": expiry.strftime("%d-%b-%Y")},
+                )
+                or {}
+            )
+            rec = chain.get("records") or {}
+            spot = rec.get("underlyingValue")
+            rows = [r for r in rec.get("data") or [] if r.get("CE") and r.get("PE")]
+            if not spot or not rows:
+                skipped[sym] = "empty chain"
+                continue
+            # the strike nearest the share price where both sides have a real quote and interest
+            liquid = [
+                r
+                for r in rows
+                if options.mid(r["CE"])
+                and options.mid(r["PE"])
+                and (r["CE"].get("openInterest") or 0) > 0
+                and (r["PE"].get("openInterest") or 0) > 0
+            ]
+            if not liquid:
+                skipped[sym] = "options too thinly traded"
+                continue
+            atm = min(liquid, key=lambda r: abs(r["strikePrice"] - spot))
+            with session() as s:
+                inst = s.scalar(select(Instrument).where(Instrument.nse_symbol == sym))
+                if inst is None:
+                    skipped[sym] = "unknown symbol"
+                    continue
+                fit = garch.from_prices(np.array(series_for(s, inst).values))
+                m = options.expected_move(
+                    spot,
+                    atm["strikePrice"],
+                    options.mid(atm["CE"]),
+                    options.mid(atm["PE"]),
+                    (expiry - today).days,
+                    fit.now_pct if fit else None,
+                )
+                if m is None:
+                    skipped[sym] = "no implied volatility"
+                    continue
+                upsert(
+                    s,
+                    ExpectedMoveRecord,
+                    [
+                        {
+                            "isin": inst.isin,
+                            "as_of": today,
+                            "symbol": sym,
+                            "results_date": results_on,
+                            "expiry": expiry,
+                            "spot": m.spot,
+                            "strike": m.strike,
+                            "straddle": m.straddle,
+                            "days": m.days,
+                            "iv_pct": m.iv_pct,
+                            "move_pct": m.move_pct,
+                            "move_rs": m.move_rs,
+                            "event_move_pct": m.event_move_pct,
+                            "normal_daily_pct": fit.now_pct if fit else None,
+                        }
+                    ],
+                    ["isin", "as_of"],
+                )
+            done.append(sym)
+    return {"asked": len(targets), "stored": ",".join(done), "skipped": skipped}
+
+
+def _parse_dmy_safe(text: str) -> date | None:
+    try:
+        return datetime.strptime(text.strip(), "%d-%b-%Y").date()
+    except (AttributeError, ValueError):
+        return None
 
 
 def collect_symbol_changes() -> dict:

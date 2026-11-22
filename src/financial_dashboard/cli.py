@@ -174,6 +174,20 @@ def reconcile(days: int = typer.Option(7, help="how many days back to verify")) 
         raise typer.Exit(1)
 
 
+@app.command("expected-moves")
+def expected_moves(
+    symbols: str = typer.Option(
+        None, help="comma-separated stocks, instead of holdings with results soon"
+    ),
+) -> None:
+    """Options-implied expected moves (2 NSE requests per stock with options)."""
+    from financial_dashboard.jobs.collect import collect_expected_moves
+    from financial_dashboard.jobs.runner import run_job
+
+    named = [x.strip().upper() for x in symbols.split(",") if x.strip()] if symbols else None
+    typer.echo(run_job("expected_moves", collect_expected_moves, named))
+
+
 @app.command("symbol-changes")
 def symbol_changes() -> None:
     """Load NSE's list of ticker renames (one small file), so renamed companies keep their history."""

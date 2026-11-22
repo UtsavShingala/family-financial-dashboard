@@ -8,6 +8,7 @@ import { ArrowDownRight, ArrowUpRight, Calendar, FileText, Minus, Newspaper, Use
 import { FiguresPanel } from "@/components/FiguresPanel";
 import { PriceChartPanel } from "@/components/PriceChart";
 import { VolatilityNote } from "@/components/VolatilityNote";
+import { ExpectedMoveNote } from "@/components/ExpectedMoveNote";
 import { CardSkeletons, Empty, ErrorNote, Honesty } from "@/components/States";
 import { Card, Chip, SectionTitle, StatTile } from "@/components/ui";
 import { useApi } from "@/components/useApi";
@@ -145,6 +146,7 @@ export default function StockPageView({ params }: { params: Promise<{ symbol: st
             <PriceChartPanel bars={data.bars} />
           </Card>
           {data.volatility && <VolatilityNote v={data.volatility} symbol={data.instrument.symbol ?? ""} />}
+          {data.expected_move && <ExpectedMoveNote m={data.expected_move} />}
         </section>
       )}
 

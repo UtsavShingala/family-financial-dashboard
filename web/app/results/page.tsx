@@ -117,6 +117,12 @@ export default function CalendarPage() {
                         {m.is_results && <Chip>Results</Chip>}
                         {m.mcap_cr !== null && <span className="t-meta ml-auto font-semibold tabular-nums">{crore(m.mcap_cr)}</span>}
                       </div>
+                      {m.expected_move && (
+                        <p className="mt-1 text-[0.8125rem] text-ink-2">
+                          Options price about <strong>±{m.expected_move.move_pct.toFixed(1)}%</strong> by {shortDate(m.expected_move.expiry)}
+                          {m.expected_move.event_move_pct ? `, about ±${m.expected_move.event_move_pct.toFixed(1)}% of it for the results day` : ""}
+                        </p>
+                      )}
                       {m.last_results && m.last_results.ret_1d !== null && (
                         <p className="mt-1 text-[0.8125rem] text-ink-2">
                           Last results ({shortDate(m.last_results.filed_on)}): next session{" "}

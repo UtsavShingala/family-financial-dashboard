@@ -296,3 +296,26 @@ class ReplayRun(Base):
     code_version: Mapped[str | None] = mapped_column(String(40))
     params: Mapped[dict] = mapped_column(JSON, nullable=False)
     results: Mapped[list] = mapped_column(JSON, nullable=False)
+
+
+class ExpectedMoveRecord(Base, IngestedMixin):
+    """What the options market priced for one stock on one day: the at-the-money straddle,
+    its Black-Scholes implied volatility, the move it implies to expiry, and the part of it
+    priced for the results day alone."""
+
+    __tablename__ = "expected_move"
+
+    isin: Mapped[str] = mapped_column(String(12), primary_key=True)
+    as_of: Mapped[date] = mapped_column(Date, primary_key=True)
+    symbol: Mapped[str] = mapped_column(String(20), nullable=False)
+    results_date: Mapped[date | None] = mapped_column(Date)
+    expiry: Mapped[date] = mapped_column(Date, nullable=False)
+    spot: Mapped[float] = mapped_column(Float, nullable=False)
+    strike: Mapped[float] = mapped_column(Float, nullable=False)
+    straddle: Mapped[float] = mapped_column(Float, nullable=False)
+    days: Mapped[int] = mapped_column(nullable=False)
+    iv_pct: Mapped[float] = mapped_column(Float, nullable=False)
+    move_pct: Mapped[float] = mapped_column(Float, nullable=False)
+    move_rs: Mapped[float] = mapped_column(Float, nullable=False)
+    event_move_pct: Mapped[float | None] = mapped_column(Float)
+    normal_daily_pct: Mapped[float | None] = mapped_column(Float)

@@ -118,6 +118,7 @@ export interface StockPage {
     close_vs_vwap_pct: number | null;
   } | null;
   volatility?: Volatility | null;
+  expected_move?: ExpectedMove | null;
   bars: Bar[];
   filings: FilingEvent[];
   other_filings: {
@@ -165,6 +166,7 @@ export interface ResultsResponse {
     description: string | null;
     is_results: boolean;
     last_results?: { filed_on: string; ret_1d: number | null; mkt_1d: number | null; ret_5d: number | null; mkt_5d: number | null } | null;
+    expected_move?: { move_pct: number; event_move_pct: number | null; iv_pct: number; expiry: string } | null;
   }[];
   corporate_actions: {
     ex_date: string;
@@ -723,4 +725,18 @@ export interface Volatility {
   alpha: number;
   beta: number;
   sessions: number;
+}
+
+export interface ExpectedMove {
+  as_of: string;
+  expiry: string;
+  results_date: string | null;
+  days: number;
+  spot: number;
+  strike: number;
+  straddle: number;
+  iv_pct: number;
+  move_pct: number;
+  move_rs: number;
+  event_move_pct: number | null;
 }

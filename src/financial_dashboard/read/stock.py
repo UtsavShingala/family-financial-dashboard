@@ -14,6 +14,7 @@ from financial_dashboard.db.models import (
     BulkBlockDeal,
     CorporateAction,
     DailyBar,
+    ExpectedMoveRecord,
     Fundamental,
     Instrument,
     NewsItem,
@@ -219,6 +220,32 @@ def stock_page(symbol: str, filings_limit: int = 60) -> dict | None:
         from financial_dashboard.read.portfolio import series_for
 
         volatility = garch.as_dict(garch.from_prices(np.array(series_for(s, i).values)))
+        em = s.scalar(
+            select(ExpectedMoveRecord)
+            .where(
+                ExpectedMoveRecord.isin == i.isin,
+                ExpectedMoveRecord.as_of >= today - timedelta(days=3),
+            )
+            .order_by(ExpectedMoveRecord.as_of.desc())
+            .limit(1)
+        )
+        expected = (
+            {
+                "as_of": em.as_of.isoformat(),
+                "expiry": em.expiry.isoformat(),
+                "results_date": em.results_date.isoformat() if em.results_date else None,
+                "days": em.days,
+                "spot": em.spot,
+                "strike": em.strike,
+                "straddle": em.straddle,
+                "iv_pct": em.iv_pct,
+                "move_pct": em.move_pct,
+                "move_rs": em.move_rs,
+                "event_move_pct": em.event_move_pct if em.results_date else None,
+            }
+            if em
+            else None
+        )
         calc = MoveCalculator(s)
         q = (
             _base_query()
@@ -295,6 +322,7 @@ def stock_page(symbol: str, filings_limit: int = 60) -> dict | None:
             "ownership": _ownership(s, i),
             "price": price_stats(bars[-STATS_SESSIONS:]),
             "volatility": volatility,
+            "expected_move": expected,
             "bars": bars,
             "filings": filings,
             "other_filings": [
