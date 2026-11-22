@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from financial_dashboard.extract import evidence
 from financial_dashboard.extract.llm import ladder
 from financial_dashboard.extract.llm.schemas.extraction import PROMPT_VERSION, Extraction
+from financial_dashboard.extract.rules.counterparty import counterparty as rule_counterparty
 from financial_dashboard.extract.rules.order_win import OrderValue, extract_order_value
 
 log = logging.getLogger(__name__)
@@ -113,6 +114,9 @@ def extract_event(
 ) -> ExtractResult:
     """`provider` is None when no API key is configured; `llm_budget` is calls left today."""
     regex = _from_regex(event_type, extract_order_value(headline, text))
+    if event_type == "ORDER_WIN":
+        # who awarded it, by rules: the PDF's disclosure table, its subject line, the headline
+        regex.counterparty = rule_counterparty(headline or "", text or "", company)
     if not wants_llm(event_type, regex, mcap_cr):
         return regex
     if provider is None or llm_budget <= 0:
@@ -135,7 +139,7 @@ def extract_event(
         prompt_version=PROMPT_VERSION,
         is_material_event=ex.is_material_event,
         summary=ex.summary[:300] if summary_ok else None,
-        counterparty=(ex.counterparty or None) and ex.counterparty[:200],
+        counterparty=((ex.counterparty or None) and ex.counterparty[:200]) or regex.counterparty,
         execution_period_months=ex.execution_period_months,
         is_repeat_customer=ex.is_repeat_customer,
         rating_action=ex.rating_action,

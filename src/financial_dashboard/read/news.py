@@ -9,7 +9,8 @@ the line does not.
 
 import re
 
-_SUFFIX = re.compile(r"(?:-\$|\s+(?:ltd\.?|limited))+\s*$", re.I)
+from financial_dashboard.extract.rules.counterparty import party_in_headline, short_name
+
 _BOILER = re.compile(
     r"^(?:press release|media release|intimation of letter of award|letter of award|"
     r"announcement under regulation 30.*|disclosure under regulation 30.*|"
@@ -39,18 +40,6 @@ _PER_SHARE = re.compile(
 # "from X" names the client. "by X" usually names the company's own subsidiary that received the
 # order ("receipt of orders by Replus Engitech, a subsidiary"), so it counts only after words that
 # make X the one awarding it ("declared L-1 bidder by REC Power Development").
-_PARTY = re.compile(
-    r"(?:\bfrom|\b(?:bidder|awarded|issued|placed|floated|selected)\s+by)\s+(?:M/s\.?\s*)?"
-    r"(?P<p>(?:an?\s+|the\s+)?[A-Z][^.;:]{2,100}?)"
-    r"(?=\s+(?:for|worth|amounting|valued|valuing|to\s+the\s+tune|towards|under|dated|on|at|vide|"
-    r"aggregating|having|with|pursuant|in\s+respect|is|are|was|were|has|have|being|of\s+rs|"
-    r"of\s+inr|of\s+value)\b|\s*[.;,(]|\s*$)"
-)
-_NOT_A_PARTY = re.compile(
-    r"^(?:the\s+|its\s+)?(?:board|company|exchange|bse|nse|way|rs\b|inr|hon|shareholders?|"
-    r"members?|directors?|management|subsidiary|us|our|their)\b",
-    re.I,
-)
 _RATING = (
     ("downgrad", "downgrade"),
     ("upgrad", "upgrade"),
@@ -72,11 +61,6 @@ _MONTH_NAMES = [
     "December",
 ]
 _MONTHS = {m[:3].lower(): m for m in _MONTH_NAMES}
-
-
-def short_name(name: str) -> str:
-    """'Orient Cement Ltd' -> 'Orient Cement'; 'Lippi Systems Ltd-$' -> 'Lippi Systems'."""
-    return _SUFFIX.sub("", (name or "").strip()) or (name or "").strip()
 
 
 def crore(v: float) -> str:
@@ -111,23 +95,6 @@ def _quarter(headline: str) -> str:
         return ""
     month = _MONTHS.get(m.group(1)[:3].lower())
     return f" for the quarter ended {month} {m.group(2)}" if month else ""
-
-
-def party_in_headline(headline: str, company: str) -> str | None:
-    """The client named in an order headline, or None. Never the filing company itself."""
-    h = " ".join((headline or "").split())
-    m = _PARTY.search(h)
-    if not m:
-        return None
-    party = m.group("p").strip()
-    if h[m.end() :].lstrip().startswith(".."):
-        return None  # BSE cut the headline off mid-name: "from National ...."
-    own = short_name(company).lower()
-    if _NOT_A_PARTY.match(party) or (
-        own and (own in party.lower() or short_name(party).lower() in own)
-    ):
-        return None
-    return party
 
 
 def rating_in_headline(headline: str) -> str | None:
