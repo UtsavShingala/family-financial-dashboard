@@ -30,6 +30,7 @@ from financial_dashboard.db.session import session
 OK, WARN, FAIL = "ok", "warn", "fail"
 
 THIN_DAY_SHARE = 0.75  # a day with under 75% of the usual row count is suspect
+NEIGHBOUR_DAYS = 20  # "usual" = the median of the 20 stored days either side
 MIN_ISIN_SHARE = 0.97
 # the sweep runs twice on weekdays and once at weekends, so the longest normal gap is
 # Friday night to Saturday night: 24 hours
@@ -93,21 +94,42 @@ def check_prices_fresh(last_day: date | None, today: date, closed: set[date]) ->
 
 
 def check_day_sizes(rows_by_day: dict[date, int]) -> Finding:
+    """A day is short against the days around it, not against the whole record: the market had
+    about 2,000 stocks a day in 2020 and 3,400 in 2026, so a long history would otherwise make
+    every old day look thin."""
     title = "Every trading day has a full set of stocks"
     if len(rows_by_day) < 5:
         return Finding("day_sizes", OK, title, "Not enough days on record to compare yet.")
-    usual = median(rows_by_day.values())
-    thin = {d: n for d, n in rows_by_day.items() if n < usual * THIN_DAY_SHARE}
+    days = sorted(rows_by_day)
+    counts = [rows_by_day[d] for d in days]
+    thin = {}
+    for i, d in enumerate(days):
+        # short against the days before it AND the days after it: a step in the market's size
+        # between two periods is not a short day on either side of the step
+        sides = [
+            side
+            for side in (
+                counts[max(0, i - NEIGHBOUR_DAYS) : i],
+                counts[i + 1 : i + 1 + NEIGHBOUR_DAYS],
+            )
+            if side
+        ]
+        if sides and all(counts[i] < median(side) * THIN_DAY_SHARE for side in sides):
+            thin[d] = counts[i]
+    usual = median(counts[-NEIGHBOUR_DAYS:])
     if not thin:
         return Finding(
             "day_sizes",
             OK,
             title,
-            f"About {usual:,.0f} stocks per day across {len(rows_by_day)} days.",
+            f"About {usual:,.0f} stocks per day lately, across {len(rows_by_day)} days.",
         )
-    days = ", ".join(f"{d:%d %b} ({n:,})" for d, n in sorted(thin.items())[:5])
+    listed = ", ".join(f"{d:%d %b %Y} ({n:,})" for d, n in sorted(thin.items())[:5])
     return Finding(
-        "day_sizes", WARN, title, f"Usually {usual:,.0f} stocks a day, but these are short: {days}."
+        "day_sizes",
+        WARN,
+        title,
+        f"{len(thin)} day(s) hold far fewer stocks than the days around them: {listed}.",
     )
 
 

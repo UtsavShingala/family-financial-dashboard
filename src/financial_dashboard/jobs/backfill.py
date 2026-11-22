@@ -30,6 +30,9 @@ log = logging.getLogger(__name__)
 
 MAX_EMPTY_STREAK = 3
 MAX_FAILS_IN_A_ROW = 4
+# No history before this day, for any data: it keeps the February-March 2020 crash in the record
+# (a start in April 2020 would begin at the COVID low and flatter every return).
+EARLIEST_HISTORY = date(2020, 1, 1)
 
 
 def closed_days_path():
@@ -56,6 +59,7 @@ def plan_days(
     have: set[date],
     closed: set[date],
     special: set[date] | frozenset[date] = frozenset(),
+    earliest: date = EARLIEST_HISTORY,
 ) -> list[date]:
     """Pure: trading days in the window we still need, newest first so recent history fills first.
 
@@ -66,6 +70,8 @@ def plan_days(
     out = []
     for i in range(1, days_back + 1):
         d = today - timedelta(days=i)
+        if d < earliest:
+            break
         if (d.weekday() < 5 or d in special) and d not in have and d not in closed:
             out.append(d)
     return out
@@ -76,8 +82,12 @@ def backfill_prices(
     max_days: int | None = None,
     pause_s: float = 20.0,
     sleep: Callable[[float], None] = time.sleep,
+    since: date | None = None,
 ) -> dict:
+    """`since` overrides `days_back`: load every missing trading day from that date on."""
     today = today_ist()
+    if since is not None:
+        days_back = (today - max(since, EARLIEST_HISTORY)).days
     with session() as s:
         have = set(s.scalars(select(DailyBar.date).distinct()))
         isin_by_symbol = dict(

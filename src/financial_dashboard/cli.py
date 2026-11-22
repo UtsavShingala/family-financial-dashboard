@@ -179,12 +179,19 @@ def backfill_prices(
     days_back: int = typer.Option(370, help="how far back to go, in calendar days"),
     max_days: int = typer.Option(None, help="stop after this many days (for a trial run)"),
     pause: float = typer.Option(20.0, help="seconds to wait between days"),
+    since: str = typer.Option(
+        None, help="load every missing day from this date (YYYY-MM-DD; never before 2020-01-01)"
+    ),
 ) -> None:
     """Load past NSE daily prices, one day at a time. Safe to stop and run again."""
+    from datetime import date
+    from functools import partial
+
     from financial_dashboard.jobs.backfill import backfill_prices as run
     from financial_dashboard.jobs.runner import run_job
 
-    typer.echo(run_job("backfill_prices", run, days_back, max_days, pause))
+    start = date.fromisoformat(since) if since else None
+    typer.echo(run_job("backfill_prices", partial(run, since=start), days_back, max_days, pause))
 
 
 @app.command("backfill-bse")

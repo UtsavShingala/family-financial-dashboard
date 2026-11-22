@@ -133,3 +133,12 @@ def test_a_missing_session_is_caught_from_prev_close():
     assert check_missing_sessions([normal]).status == "ok"
     f = check_missing_sessions([normal, after_budget_sunday])
     assert f.status == "warn" and "30 Jan 2026 and 02 Feb 2026" in f.detail
+
+
+def test_a_smaller_market_years_ago_is_not_a_thin_day():
+    # 2,000 stocks a day back then and 3,400 now: each day is judged against its neighbours
+    sizes = {date(2020, 1, 1) + timedelta(days=i): 2000 for i in range(60)}
+    sizes |= {date(2026, 1, 1) + timedelta(days=i): 3400 for i in range(60)}
+    assert check_day_sizes(sizes).status == OK
+    sizes[date(2020, 1, 30)] = 900
+    assert "30 Jan 2020" in check_day_sizes(sizes).detail

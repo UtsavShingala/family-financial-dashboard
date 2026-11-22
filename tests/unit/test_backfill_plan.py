@@ -63,3 +63,9 @@ def test_special_sessions_are_read_from_config():
     assert date(2026, 2, 1) in special_sessions()
     assert is_trading_day(date(2026, 2, 1))
     assert not is_trading_day(date(2026, 1, 31))
+
+
+def test_nothing_before_2020_is_ever_planned():
+    days = plan_days(date(2020, 1, 8), 30, have=set(), closed=set())
+    assert min(days) == date(2020, 1, 1)
+    assert all(d >= date(2020, 1, 1) for d in days)
