@@ -12,7 +12,11 @@ jobs:
   industries:         { job: industries,          cron: "40 8 * * mon" }            # NSE industry per company, weekly
   index_members:      { job: index_members,       cron: "45 8 * * mon" }            # who is in Nifty 50/500/..., weekly
   flows:              { job: flows,               cron: "45 18 * * mon-fri" }       # FII/DII buying and selling, after the close
-  fundamentals:       { job: fundamentals,        cron: "0 10 * * sat" }            # P/E, EPS, ROE for holdings; EPS moves quarterly
+  # Figures for holdings come from NSE's quarterly results since 22 Nov 2026 (BSE refuses us):
+  # four runs a year, after each results deadline (Q3 by 14 Feb, Q4 by 30 May, Q1 by 14 Aug, Q2 by
+  # 14 Nov). Agreed: holdings only, about 380 requests a quarter. Stored quarters are not re-read.
+  results_q:          { job: results,             cron: "0 10 20 2,8,11 *" }
+  results_q4:         { job: results,             cron: "0 10 5 6 *" }
   shareholding:       { job: shareholding,        cron: "30 9 * * sun" }             # promoter vs public, filed quarterly
   fundamentals_wide:  { job: fundamentals_wide,   cron: "0 9 1-7 * sun" }           # the Nifty 500, first Sunday of the month (~30 min)
   nse_eod:            { job: eod,                 cron: "30 19 * * mon-fri" }

@@ -90,3 +90,73 @@ def test_index_close_file_keeps_only_its_own_day():
     rows = parse(data, date(2026, 11, 20))
     assert [r["index_name"] for r in rows] == ["Nifty 50", "Nifty 500"]
     assert rows[1]["close"] == 24088.8 and rows[1]["pe"] == 22.5 and rows[1]["div_yield"] == 1.19
+
+
+def test_quarterly_results_list_and_xbrl():
+    from datetime import date
+
+    from financial_dashboard.collect.nse.results import parse_list, parse_xbrl, trailing
+
+    rows = [
+        {
+            "type": "Integrated Filing- Financials",
+            "qe_Date": "30-SEP-2026",
+            "consolidated": "Consolidated",
+            "xbrl": "https://x/a.xml",
+            "broadcast_Date": "08-Oct-2026 10:08:10",
+        },
+        {
+            "type": "Integrated Filing- Financials",
+            "qe_Date": "30-SEP-2026",
+            "consolidated": "Standalone",
+            "xbrl": "https://x/b.xml",
+            "broadcast_Date": "08-Oct-2026 10:07:48",
+        },
+        {
+            "type": "Integrated Filing- Governance",
+            "qe_Date": "30-SEP-2026",
+            "xbrl": "https://x/g.xml",
+        },
+        {
+            "type": "Integrated Filing- Financials",
+            "qe_Date": "30-JUN-2026",
+            "consolidated": "Consolidated",
+            "xbrl": "https://x/null",
+        },
+    ]
+    got = parse_list(rows)
+    assert [(r["period_end"], r["basis"], r["xbrl"]) for r in got] == [
+        (date(2026, 9, 30), "consolidated", "https://x/a.xml"),
+        (date(2026, 9, 30), "standalone", "https://x/b.xml"),
+    ]
+    xml = (
+        '<in-bse-fin:DateOfEndOfReportingPeriod contextRef="OneD">2024-12-31</in-bse-fin:DateOfEndOfReportingPeriod>'
+        '<in-bse-fin:NatureOfReportStandaloneConsolidated contextRef="OneD">Consolidated</in-bse-fin:NatureOfReportStandaloneConsolidated>'
+        '<in-bse-fin:ProfitLossForPeriod contextRef="OneD" unitRef="INR" decimals="-5">124440000000.00</in-bse-fin:ProfitLossForPeriod>'
+        '<in-bse-fin:ProfitLossForPeriod contextRef="FourD" unitRef="INR">999.00</in-bse-fin:ProfitLossForPeriod>'
+        '<in-bse-fin:RevenueFromOperations contextRef="OneD" unitRef="INR">639730000000.00</in-bse-fin:RevenueFromOperations>'
+        '<in-bse-fin:BasicEarningsLossPerShareFromContinuingAndDiscontinuedOperations contextRef="OneD" unitRef="INRPerShare">34.21</in-bse-fin:BasicEarningsLossPerShareFromContinuingAndDiscontinuedOperations>'
+    )
+    q = parse_xbrl(xml)
+    assert q == {
+        "period_end": date(2024, 12, 31),
+        "basis": "consolidated",
+        "eps": 34.21,
+        "profit_cr": 12444.0,  # the quarter's own figure, not the other context's
+        "revenue_cr": 63973.0,
+    }
+    ends = [date(2024, 12, 31), date(2024, 9, 30), date(2024, 6, 30), date(2024, 3, 31)]
+    quarters = [
+        {"period_end": d, "eps": 10.0, "profit_cr": 100.0, "revenue_cr": 1000.0} for d in ends
+    ]
+    assert trailing(quarters) == {
+        "eps": 40.0,
+        "profit_cr": 400.0,
+        "revenue_cr": 4000.0,
+        "latest": ends[0],
+    }
+    assert trailing(quarters[:3]) is None  # three quarters are not a year
+    gap = quarters[:3] + [
+        {"period_end": date(2023, 12, 31), "eps": 10.0, "profit_cr": 1, "revenue_cr": 1}
+    ]
+    assert trailing(gap) is None  # a missing quarter would understate the year

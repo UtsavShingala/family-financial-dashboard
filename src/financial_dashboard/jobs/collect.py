@@ -43,6 +43,7 @@ from financial_dashboard.db.models import (
     MarketFlow,
     MfNav,
     NewsItem,
+    QuarterResult,
     Shareholding,
     SymbolChange,
 )
@@ -320,6 +321,142 @@ def collect_index_closes(day: date | None = None) -> dict:
     with session() as s:
         n = upsert(s, IndexClose, rows, ["index_name", "date"]) if rows else 0
     return {"date": day.isoformat(), "indices": len(rows), "upserted": n}
+
+
+RESULTS_PAUSE_S = 3.0
+
+
+def collect_results(sleep=time.sleep, symbols: list[str] | None = None) -> dict:
+    """EPS, P/E and net margin for the holdings from NSE's quarterly results (BSE refuses us).
+
+    Per company: one request for its results list, then the XBRL of each of the last four
+    quarters not already stored. Consolidated figures when all four quarters have them, else
+    standalone. Writes one `fundamental` row per company for today; ROE is left empty because
+    quarterly filings carry no equity. Agreed with Utsav on 22 Nov 2026: holdings only,
+    about 380 requests a quarter."""
+    from financial_dashboard.collect.nse import results
+
+    today = today_ist()
+    with session() as s:
+        held = s.execute(
+            select(Instrument.isin, Instrument.nse_symbol)
+            .join(Holding, Holding.isin == Instrument.isin)
+            .where(Instrument.nse_symbol.is_not(None))
+            .distinct()
+        ).all()
+    if symbols:
+        held = [(i, sym) for i, sym in held if sym in symbols]
+    asked = stored = written = 0
+    failed: list[str] = []
+    first = True
+    with NseClient() as c:
+        for isin, sym in held:
+            try:
+                if not first:
+                    sleep(RESULTS_PAUSE_S)
+                first = False
+                filings = results.parse_list(results.fetch_list(sym, c))
+                asked += 1
+                for basis in ("consolidated", "standalone"):
+                    recent = [f for f in filings if f["basis"] == basis][:4]
+                    if len(recent) == 4:
+                        break
+                with session() as s:
+                    have = set(
+                        s.scalars(
+                            select(QuarterResult.period_end).where(
+                                QuarterResult.isin == isin, QuarterResult.basis == basis
+                            )
+                        )
+                    )
+                for f in recent:
+                    if f["period_end"] in have:
+                        continue
+                    sleep(RESULTS_PAUSE_S)
+                    data = c.get_bytes(f["xbrl"])
+                    asked += 1
+                    if not data:
+                        continue
+                    q = results.parse_xbrl(data.decode("utf-8", errors="replace"))
+                    with session() as s:
+                        upsert(
+                            s,
+                            QuarterResult,
+                            [
+                                {
+                                    "isin": isin,
+                                    "period_end": f["period_end"],
+                                    "basis": basis,
+                                    "eps": q["eps"],
+                                    "profit_cr": q["profit_cr"],
+                                    "revenue_cr": q["revenue_cr"],
+                                    "xbrl_url": f["xbrl"][:300],
+                                }
+                            ],
+                            ["isin", "period_end", "basis"],
+                        )
+                    stored += 1
+                with session() as s:
+                    quarters = [
+                        {
+                            "period_end": r.period_end,
+                            "eps": r.eps,
+                            "profit_cr": r.profit_cr,
+                            "revenue_cr": r.revenue_cr,
+                        }
+                        for r in s.scalars(
+                            select(QuarterResult).where(
+                                QuarterResult.isin == isin, QuarterResult.basis == basis
+                            )
+                        )
+                    ]
+                    ttm = results.trailing(quarters)
+                    if ttm is None:
+                        continue
+                    close = s.scalar(
+                        select(DailyBar.close)
+                        .where(DailyBar.symbol == sym, DailyBar.close.is_not(None))
+                        .order_by(DailyBar.date.desc())
+                        .limit(1)
+                    )
+                    pe = (
+                        round(close / ttm["eps"], 2)
+                        if close and ttm["eps"] and ttm["eps"] > 0
+                        else None
+                    )
+                    npm = (
+                        round(ttm["profit_cr"] / ttm["revenue_cr"] * 100, 2)
+                        if ttm["profit_cr"] is not None and ttm["revenue_cr"]
+                        else None
+                    )
+                    upsert(
+                        s,
+                        Fundamental,
+                        [
+                            {
+                                "isin": isin,
+                                "as_of": today,
+                                "basis": basis,
+                                "eps": ttm["eps"],
+                                "pe": pe,
+                                "npm": npm,
+                            }
+                        ],
+                        ["isin", "as_of"],
+                    )
+                    written += 1
+            except Exception:  # one company's odd filing must not stop the rest
+                log.warning("results for %s failed", sym, exc_info=True)
+                failed.append(sym)
+                if len(failed) >= 5 and not written:
+                    raise RuntimeError(f"NSE results failing from the start: {failed}") from None
+    return {
+        "companies": len(held),
+        "requests": asked,
+        "quarters_stored": stored,
+        "written": written,
+        "failed": ",".join(failed),
+    }
 
 
 def collect_symbol_changes() -> dict:

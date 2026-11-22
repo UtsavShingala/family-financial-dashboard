@@ -24,6 +24,7 @@ from financial_dashboard.db.models.market import (
     MarketFlow,
     MfNav,
     NewsItem,
+    QuarterResult,
     Shareholding,
     SymbolChange,
 )
@@ -40,6 +41,7 @@ __all__ = [
     "CorporateAction",
     "SymbolChange",
     "IndexClose",
+    "QuarterResult",
     "DailyBar",
     "EventOutcome",
     "Fundamental",

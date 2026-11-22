@@ -39,6 +39,7 @@ JOBS: dict[str, Callable[[], object]] = {
     "corporate_actions": collect.collect_corporate_actions,
     "ipos": collect.collect_ipos,
     "index_closes": collect.collect_index_closes,
+    "results": collect.collect_results,
     "deals": collect.collect_deals,
     "amfi": collect.collect_amfi,
     "rss": collect.collect_rss,

@@ -268,3 +268,18 @@ class IndexClose(Base, IngestedMixin):
     pe: Mapped[float | None] = mapped_column(Float)
     pb: Mapped[float | None] = mapped_column(Float)
     div_yield: Mapped[float | None] = mapped_column(Float)
+
+
+class QuarterResult(Base, IngestedMixin):
+    """One quarter's reported figures, read once from its XBRL on NSE and kept, so a quarterly
+    refresh only fetches quarters it has not seen."""
+
+    __tablename__ = "quarter_result"
+
+    isin: Mapped[str] = mapped_column(String(12), primary_key=True)
+    period_end: Mapped[date] = mapped_column(Date, primary_key=True)
+    basis: Mapped[str] = mapped_column(String(12), primary_key=True)  # consolidated | standalone
+    eps: Mapped[float | None] = mapped_column(Float)
+    profit_cr: Mapped[float | None] = mapped_column(Float)
+    revenue_cr: Mapped[float | None] = mapped_column(Float)
+    xbrl_url: Mapped[str | None] = mapped_column(String(300))
