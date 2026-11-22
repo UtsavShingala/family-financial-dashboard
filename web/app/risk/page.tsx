@@ -279,7 +279,9 @@ function Outlook({ o }: { o: OutlookResponse }) {
   const c = o.checks!;
   const now = m.value_now;
   const months = Math.round((o.window_sessions ?? 0) / 21);
-  const p05s = [m.end.p05, c.p05_block_1, c.p05_block_10, c.p05_block_40];
+  // single-day runs (block 1) ignore calm and stormy spells and are known to understate a bad
+  // year, so only runs of about a month and two months are compared with the main answer
+  const p05s = [m.end.p05, c.p05_block_10, c.p05_block_40];
   const spread = Math.max(...p05s) - Math.min(...p05s);
   const vsNow = (v: number) => pct((v / now - 1) * 100);
   return (
@@ -316,7 +318,7 @@ function Outlook({ o }: { o: OutlookResponse }) {
               <Info className="mt-0.5" />
               <span>
                 With only {months} months of history, the bad case leans on how the days are grouped: between {lakh(Math.min(...p05s))} and{" "}
-                {lakh(Math.max(...p05s))} for runs of one day to two months. A longer price history will steady it.
+                {lakh(Math.max(...p05s))} for runs of half a month to two months. A longer price history will steady it.
               </span>
             </p>
           )}

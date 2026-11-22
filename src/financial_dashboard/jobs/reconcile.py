@@ -25,7 +25,7 @@ from financial_dashboard.core.http import Client
 from financial_dashboard.core.time import now_ist, today_ist
 from financial_dashboard.db.models import Announcement, DailyBar, Instrument
 from financial_dashboard.db.session import session
-from financial_dashboard.jobs import collect, pipeline
+from financial_dashboard.jobs import bse_gate, collect, pipeline
 
 log = logging.getLogger(__name__)
 
@@ -83,15 +83,20 @@ def run(days: int = 7, price_days: int = PRICE_WINDOW_DAYS) -> dict:
 
     # 2. instruments, so re-swept filings resolve to ISINs
     instruments_refreshed = False
-    try:
-        with session() as s:
-            newest = s.scalar(select(func.max(Instrument.mcap_as_of)))
-        if newest is None or newest < collect.last_trading_day(today):
+    with session() as s:
+        newest = s.scalar(select(func.max(Instrument.mcap_as_of)))
+    stale = newest is None or newest < collect.last_trading_day(today)
+    if stale and bse_gate.allowed(today):
+        try:
             collect.collect_instruments(today)
             instruments_refreshed = True
-    except Exception as e:
-        log.exception("reconcile: instrument refresh failed")
-        errors.append(f"instruments: {type(e).__name__}")
+            bse_gate.record(True, today)
+        except Exception as e:
+            log.exception("reconcile: instrument refresh failed")
+            if bse_gate.is_refusal(e):
+                bse_gate.record(False, today)
+            else:
+                errors.append(f"instruments: {type(e).__name__}")
 
     # 3. what we hold vs what BSE says, and re-sweep short days
     with session() as s:
@@ -103,12 +108,17 @@ def run(days: int = 7, price_days: int = PRICE_WINDOW_DAYS) -> dict:
             ).all()
         )
     bse_counts: dict[date, int | None] = {}
-    try:
-        with Client(referer=REFERER) as client:
-            bse_counts = {d: announcements.rowcount(d, client) for d in window}
-    except Exception as e:
-        log.exception("reconcile: BSE filing counts failed")
-        errors.append(f"filing counts: {type(e).__name__}")
+    if bse_gate.allowed(today):  # in a BSE cool-down this is skipped, not failed
+        try:
+            with Client(referer=REFERER) as client:
+                bse_counts = {d: announcements.rowcount(d, client) for d in window}
+            bse_gate.record(True, today)
+        except Exception as e:
+            log.exception("reconcile: BSE filing counts failed")
+            if bse_gate.is_refusal(e):
+                bse_gate.record(False, today)
+            else:
+                errors.append(f"filing counts: {type(e).__name__}")
     resweep, _ = plan_repairs(window, db_counts, bse_counts, set(), set())
     for d in resweep:
         log.info(
