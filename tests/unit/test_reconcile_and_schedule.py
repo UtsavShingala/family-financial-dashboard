@@ -57,3 +57,17 @@ def test_dvr_share_class_is_left_unsized():
     by = {r["isin"]: r for r in build_rows(scrips, {}, D18)[0]}
     assert by["INE175A01038"]["mcap_cr"] == 2186.0 and by["INE175A01038"]["is_illiquid"] is False
     assert by["IN9175A01010"]["mcap_cr"] is None and by["IN9175A01010"]["is_illiquid"] is True
+
+
+def test_price_repair_lists_only_missing_trading_days():
+    from financial_dashboard.jobs.reconcile import missing_price_days
+
+    days = [date(2026, 11, d) for d in range(5, 12)]
+    trading = {date(2026, 11, d) for d in (5, 6, 8, 9, 11)}  # 8th: Diwali Muhurat, a Sunday
+    have = {date(2026, 11, 6)}
+    assert missing_price_days(days, trading, have) == [
+        date(2026, 11, 5),
+        date(2026, 11, 8),
+        date(2026, 11, 9),
+        date(2026, 11, 11),
+    ]

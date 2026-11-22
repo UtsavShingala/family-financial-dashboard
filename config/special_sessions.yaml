@@ -1,0 +1,13 @@
+# NSE sessions held on a Saturday or Sunday. The backfill only plans weekdays, so a weekend
+# session is fetched only if it is listed here. Each one has a normal sec_bhavdata_full file.
+# Add the next one from the NSE circular when it is announced (Budget day, Muhurat on a weekend,
+# disaster-recovery drills). The data doctor's "missing session" check catches one we forgot.
+sessions:
+  - {date: 2020-11-14, occasion: Muhurat trading}
+  - {date: 2023-11-12, occasion: Muhurat trading}
+  - {date: 2024-01-20, occasion: Special live session}
+  - {date: 2024-03-02, occasion: Disaster-recovery session}
+  - {date: 2024-05-18, occasion: Disaster-recovery session}
+  - {date: 2025-02-01, occasion: Union Budget}
+  - {date: 2026-02-01, occasion: Union Budget}
+  - {date: 2026-11-08, occasion: Muhurat trading}  # NSE's holiday list marks Diwali with "*"

@@ -36,6 +36,23 @@ MIN_ISIN_SHARE = 0.97
 SWEEP_STALE_MINUTES = 26 * 60
 BACKUP_STALE_HOURS = 36
 LOW_DISK_GB = 5.0
+# a session is missing before a day when over half its stocks' PREV_CLOSE is not the stored close
+MISSING_SESSION_SHARE = 0.5
+MIN_CONTINUITY_STOCKS = 200
+CONTINUITY_SQL = """
+with days as (
+    select date, lag(date) over (order by date) as prev
+    from (select distinct date from daily_bar) d
+)
+select a.date, d.prev, count(*) as n,
+       sum(case when abs(a.prev_close / b.close - 1) > 0.005 then 1 else 0 end) as off
+from days d
+join daily_bar a on a.date = d.date
+join daily_bar b on b.date = d.prev and b.symbol = a.symbol
+where a.series = 'EQ' and a.prev_close > 0 and b.close > 0
+group by a.date, d.prev
+order by a.date
+"""
 
 
 @dataclass(frozen=True)
@@ -113,6 +130,34 @@ def check_duplicate_days(fingerprints: list[tuple[date, float, float]]) -> Findi
         title,
         f"{len(copies)} day(s) hold exactly the previous session's data: {days}. "
         "They were probably market holidays and should be removed.",
+    )
+
+
+def check_missing_sessions(continuity: list[tuple[date, date, int, int]]) -> Finding:
+    """`continuity` = (day, previous stored day, stocks compared, stocks whose PREV_CLOSE is not
+    the previous stored close). On a normal day only the few stocks with a split or bonus that
+    day differ. When most differ, NSE held a session in between that we never fetched (a Budget
+    Sunday, a weekend Muhurat), and its whole move is missing from every chained return."""
+    title = "No trading session is missing between stored days"
+    gaps = [
+        (day, prev)
+        for day, prev, n, off in continuity
+        if n >= MIN_CONTINUITY_STOCKS and off / n > MISSING_SESSION_SHARE
+    ]
+    if not gaps:
+        return Finding(
+            "missing_sessions",
+            OK,
+            title,
+            f"Checked {len(continuity)} days: each one follows on from the day stored before it.",
+        )
+    where = ", ".join(f"between {p:%d %b %Y} and {d:%d %b %Y}" for d, p in gaps[:5])
+    return Finding(
+        "missing_sessions",
+        WARN,
+        title,
+        f"{len(gaps)} gap(s): {where}. NSE traded on a day we do not have, probably a weekend "
+        "session. Add it to config/special_sessions.yaml and run backfill-prices.",
     )
 
 
@@ -240,6 +285,7 @@ def run_checks() -> list[Finding]:
             ),
             {"d": recent},
         )
+        continuity = [tuple(r) for r in s.execute(text(CONTINUITY_SQL)).all()]
         week = today - timedelta(days=7)
         total = s.scalar(select(func.count()).where(Announcement.filed_on >= week)) or 0
         with_isin = (
@@ -303,6 +349,7 @@ def run_checks() -> list[Finding]:
         check_prices_fresh(last_day, today, _closed_days()),
         check_duplicate_days([(d, float(v or 0), float(c or 0)) for d, _, v, c in per_day]),
         check_day_sizes({d: n for d, n, _, _ in per_day}),
+        check_missing_sessions(continuity),
         check_impossible_prices(bad or 0, checked),
         check_isin_coverage(with_isin, total),
         check_holdings_priced(stale, len(held)),

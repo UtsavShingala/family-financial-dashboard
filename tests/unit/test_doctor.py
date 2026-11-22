@@ -123,3 +123,13 @@ def test_summary_takes_the_worst_status():
 def test_an_nse_sweep_counts_as_filings_arriving_while_bse_is_quiet():
     f = check_jobs([run("bse_sweep", minutes_ago=40 * 60), run("nse_sweep", minutes_ago=60)], NOW)
     assert f.status == OK and "60 min" in f.detail
+
+
+def test_a_missing_session_is_caught_from_prev_close():
+    from financial_dashboard.measure.doctor import check_missing_sessions
+
+    normal = (date(2026, 1, 30), date(2026, 1, 29), 2400, 3)  # three ex-dates that day
+    after_budget_sunday = (date(2026, 2, 2), date(2026, 1, 30), 2400, 2000)
+    assert check_missing_sessions([normal]).status == "ok"
+    f = check_missing_sessions([normal, after_budget_sunday])
+    assert f.status == "warn" and "30 Jan 2026 and 02 Feb 2026" in f.detail

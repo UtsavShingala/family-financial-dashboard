@@ -48,3 +48,18 @@ def test_a_file_without_a_readable_date_gives_none():
     assert file_day(b"") is None
     assert file_day(b"<html>blocked</html>") is None
     assert file_day(HEADER + b"X, EQ, not-a-date, 1, 1\n") is None
+
+
+def test_a_listed_weekend_session_is_planned():
+    budget_sunday = date(2026, 2, 1)
+    days = plan_days(date(2026, 2, 3), 5, have=set(), closed=set(), special={budget_sunday})
+    assert budget_sunday in days
+    assert date(2026, 1, 31) not in days  # an ordinary Saturday stays out
+
+
+def test_special_sessions_are_read_from_config():
+    from financial_dashboard.collect.nse.holidays import is_trading_day, special_sessions
+
+    assert date(2026, 2, 1) in special_sessions()
+    assert is_trading_day(date(2026, 2, 1))
+    assert not is_trading_day(date(2026, 1, 31))

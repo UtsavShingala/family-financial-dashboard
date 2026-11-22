@@ -3,6 +3,9 @@
 import json
 import logging
 from datetime import date, datetime
+from functools import cache
+
+import yaml
 
 from financial_dashboard.collect.nse.client import NseClient
 from financial_dashboard.core.http import save_raw
@@ -39,5 +42,21 @@ def holidays(year: int | None = None) -> set[date]:
     return {date.fromisoformat(r["date"]) for r in rows}
 
 
+@cache
+def special_sessions() -> frozenset[date]:
+    """Weekend days NSE was open (Budget day, Muhurat), from config/special_sessions.yaml."""
+    path = settings.config_dir / "special_sessions.yaml"
+    if not path.exists():
+        return frozenset()
+    listed = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    out = set()
+    for item in listed.get("sessions") or []:
+        d = item["date"]
+        out.add(d if isinstance(d, date) else date.fromisoformat(str(d)))
+    return frozenset(out)
+
+
 def is_trading_day(d: date) -> bool:
-    return d.weekday() < 5 and d not in holidays(d.year)
+    if d.weekday() >= 5:
+        return d in special_sessions()
+    return d not in holidays(d.year)

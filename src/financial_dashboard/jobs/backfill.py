@@ -19,6 +19,7 @@ from sqlalchemy import select
 from financial_dashboard.collect.bse import eod as bse_eod
 from financial_dashboard.collect.nse import eod
 from financial_dashboard.collect.nse.client import NseClient
+from financial_dashboard.collect.nse.holidays import special_sessions
 from financial_dashboard.core.http import Client
 from financial_dashboard.core.settings import settings
 from financial_dashboard.core.time import today_ist
@@ -49,12 +50,23 @@ def remember_closed_day(day: date) -> None:
         f.write(day.isoformat() + "\n")
 
 
-def plan_days(today: date, days_back: int, have: set[date], closed: set[date]) -> list[date]:
-    """Pure: weekdays in the window we still need, newest first so recent history fills first."""
+def plan_days(
+    today: date,
+    days_back: int,
+    have: set[date],
+    closed: set[date],
+    special: set[date] | frozenset[date] = frozenset(),
+) -> list[date]:
+    """Pure: trading days in the window we still need, newest first so recent history fills first.
+
+    A trading day is a weekday, or a weekend day on the special-sessions list. Missing one of those
+    is not a small gap: the next session's PREV_CLOSE is the weekend close, so the weekend's whole
+    move silently drops out of every return chained from close / prev_close.
+    """
     out = []
     for i in range(1, days_back + 1):
         d = today - timedelta(days=i)
-        if d.weekday() < 5 and d not in have and d not in closed:
+        if (d.weekday() < 5 or d in special) and d not in have and d not in closed:
             out.append(d)
     return out
 
@@ -75,7 +87,7 @@ def backfill_prices(
                 )
             ).all()
         )
-    todo = plan_days(today, days_back, have, load_closed_days())
+    todo = plan_days(today, days_back, have, load_closed_days(), special_sessions())
     if max_days is not None:
         todo = todo[:max_days]
     log.info("price backfill: %d days to fetch, %.0f s apart", len(todo), pause_s)
