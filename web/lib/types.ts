@@ -642,3 +642,27 @@ export interface ImportPreview {
   counts: { ok: number; unmatched: number; bad: number; skip: number };
   truncated: boolean;
 }
+
+export interface WeekMover {
+  isin: string;
+  symbol: string | null;
+  name: string;
+  pct: number;
+  from: string;
+  to: string;
+  filings: { line: string | null; url: string | null }[];
+}
+
+export interface WeeklyBrief {
+  from: string;
+  to: string;
+  portfolio: { value: number; week_pct: number | null; bench_week_pct: number | null; benchmark: string | null; holdings: number };
+  best: WeekMover[];
+  worst: WeekMover[];
+  filings: FilingEvent[];
+  filings_total: number;
+  dividends: PortfolioResponse["dividends"];
+  dividends_total: number;
+  ahead: { meetings: ResultsResponse["meetings"]; corporate_actions: ResultsResponse["corporate_actions"] };
+  market: { flows_5d: Record<string, number | null>; flows_as_of: string | null; mood: MarketMood | null; stories: NewsStory[] };
+}

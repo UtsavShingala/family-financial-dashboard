@@ -199,13 +199,30 @@ def same_story(a: str, b: str, threshold: float = 0.4) -> bool:
     return len(wa & wb) / len(wa | wb) >= threshold
 
 
-def merge(stories: list[Story]) -> list[Story]:
-    """One item per story: the earliest-seen item leads, later ones become its 'also' list."""
+def merge(stories: list[Story], threshold: float = 0.4) -> list[Story]:
+    """One item per story: the earliest-seen item leads, later ones become its 'also' list.
+
+    The same rule as same_story(), made fast: each headline's words are worked out once, and a
+    word index means a headline is compared only with stories sharing a word. Comparing every
+    pair, with the words recomputed each time, took 15 s for a week of feeds."""
     out: list[Story] = []
+    lead_words: list[set[str]] = []
+    index: dict[str, list[int]] = {}
     for s in sorted(stories, key=lambda x: x.published_at):
-        lead = next((o for o in out if same_story(o.title, s.title)), None)
+        ws = words(s.title)
+        lead = None
+        if len(ws) >= 3:
+            candidates = sorted({k for w in ws for k in index.get(w, ())})
+            for k in candidates:  # in order of first appearance, as before
+                lw = lead_words[k]
+                if len(lw) >= 3 and len(ws & lw) / len(ws | lw) >= threshold:
+                    lead = out[k]
+                    break
         if lead is None:
             out.append(s)
+            lead_words.append(ws)
+            for w in ws:
+                index.setdefault(w, []).append(len(out) - 1)
         else:
             lead.also.append({"source": s.source, "url": s.url, "title": s.title})
             lead.official = lead.official or s.official

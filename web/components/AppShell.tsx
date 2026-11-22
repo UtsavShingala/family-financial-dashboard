@@ -26,7 +26,13 @@ interface Item {
 }
 
 const GROUPS: { title: string; items: Item[] }[] = [
-  { title: "Overview", items: [{ href: "/", label: "Home", short: "Home", Icon: HomeIcon, tab: true }] },
+  {
+    title: "Overview",
+    items: [
+      { href: "/", label: "Home", short: "Home", Icon: HomeIcon, tab: true },
+      { href: "/brief", label: "This week", short: "Week", Icon: Calendar },
+    ],
+  },
   {
     title: "Research",
     items: [

@@ -8,6 +8,7 @@ from financial_dashboard.api.auth import require_user
 from financial_dashboard.classify.stage1 import event_types
 from financial_dashboard.core.time import today_ist
 from financial_dashboard.read import (
+    brief,
     calendar,
     events,
     flows,
@@ -42,6 +43,12 @@ def _scope(index: str | None, mine: bool) -> tuple[set[str] | None, set[str] | N
         isins = held_isins if isins is None else isins & held_isins
         symbols = held_symbols if symbols is None else symbols & held_symbols
     return isins, symbols
+
+
+@router.get("/brief")
+def weekly_brief() -> dict:
+    """The family's week: holdings against the Nifty fund, movers, filings, dividends, next week."""
+    return brief.weekly()
 
 
 @router.get("/home")

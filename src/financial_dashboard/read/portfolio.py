@@ -1,6 +1,7 @@
 """The portfolio page: every holding priced at the last close, one line per company."""
 
 import logging
+import time
 from dataclasses import asdict, dataclass
 from datetime import date, timedelta
 
@@ -342,7 +343,7 @@ def portfolio(owner: str | None = None) -> dict:
         ]
 
         add_weights(positions)
-        bench = _series(s, BENCHMARK_SYMBOL)
+        bench = benchmark_series(s)
         figures = _fundamentals(s)
         industry_pe = _industry_pe(s, figures)
         owners_by_isin = _ownership(s)
@@ -465,14 +466,33 @@ def _bse_series(s, isin: str) -> Series:
     return Series([Bar(r.date, r.close, r.prev_close) for r in rows])
 
 
+# Price histories change once a day (and while a backfill adds older days), but every page reads
+# dozens of them: building them on each request made Portfolio take 3 s and the weekly brief 14 s.
+# Each is kept for a few minutes; a stale one is at most that old.
+SERIES_TTL_S = 300
+_series_cache: dict[str, tuple[float, Series]] = {}
+
+
+def _cached_series(key: str, build) -> Series:
+    hit = _series_cache.get(key)
+    now = time.monotonic()
+    if hit and now - hit[0] < SERIES_TTL_S:
+        return hit[1]
+    value = build()
+    _series_cache[key] = (now, value)
+    return value
+
+
 def series_for(s, i: Instrument) -> Series:
     """One company's price history, from whichever exchange lists it, through its old tickers."""
-    return _series(s, i.nse_symbol, renames=True) if i.nse_symbol else _bse_series(s, i.isin)
+    if i.nse_symbol:
+        return _cached_series(f"nse:{i.nse_symbol}", lambda: _series(s, i.nse_symbol, renames=True))
+    return _cached_series(f"bse:{i.isin}", lambda: _bse_series(s, i.isin))
 
 
 def benchmark_series(s) -> Series:
     """The index fund's price history: the yardstick, and the calendar of sessions."""
-    return _series(s, BENCHMARK_SYMBOL)
+    return _cached_series(f"bench:{BENCHMARK_SYMBOL}", lambda: _series(s, BENCHMARK_SYMBOL))
 
 
 def _series(s, symbol: str, renames: bool = False) -> Series:
@@ -491,7 +511,7 @@ def performance(owner: str | None = None) -> dict:
         b = book(s, owner)
         lots = b.open_lots  # today's holdings: what is still held after sales
         series = {isin: series_for(s, i) for isin, i in b.instruments.items()}
-        bench = _series(s, BENCHMARK_SYMBOL)
+        bench = benchmark_series(s)
 
     series = {k: v for k, v in series.items() if v}
     days = bench.days  # the index fund trades every session, so its days are the calendar
