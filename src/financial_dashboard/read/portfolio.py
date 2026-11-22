@@ -355,7 +355,16 @@ def _returns(b: Book, positions: list[dict], payouts: list, today: date) -> dict
 # also the fair comparison: money the family could really have put there instead.
 BENCHMARK_SYMBOL = "NIFTYBEES"
 BENCHMARK_NAME = "Nifty 50 index fund (NIFTYBEES)"
-PERIODS = (("1w", 7), ("1m", 30), ("3m", 91), ("6m", 182), ("1y", 365))
+# a period is shown only once the price history reaches back that far
+PERIODS = (
+    ("1w", 7),
+    ("1m", 30),
+    ("3m", 91),
+    ("6m", 182),
+    ("1y", 365),
+    ("3y", 1095),
+    ("5y", 1826),
+)
 
 
 def _bse_series(s, isin: str) -> Series:

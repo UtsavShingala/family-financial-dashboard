@@ -5,7 +5,7 @@ import { Card, SectionTitle } from "@/components/ui";
 import { useApi } from "@/components/useApi";
 import { ValueChart } from "@/components/ValueChart";
 import { qs } from "@/lib/api";
-import { pct, rupees, shortDate, signedRupees } from "@/lib/format";
+import { dateYear, pct, rupees, signedRupees } from "@/lib/format";
 import type { PerformanceResponse } from "@/lib/types";
 
 const PERIOD_LABEL: Record<string, string> = {
@@ -14,6 +14,8 @@ const PERIOD_LABEL: Record<string, string> = {
   "3m": "3 months",
   "6m": "6 months",
   "1y": "1 year",
+  "3y": "3 years",
+  "5y": "5 years",
 };
 
 const toneText = (v: number | null | undefined) =>
@@ -34,7 +36,7 @@ export function PerformancePanel({ owner, version }: { owner: string; version: n
           aside={
             data.from && data.to ? (
               <span className="t-meta">
-                {shortDate(data.from)} to {shortDate(data.to)} · {data.sessions} sessions
+                {dateYear(data.from)} to {dateYear(data.to)} · {data.sessions} sessions
               </span>
             ) : undefined
           }
@@ -115,7 +117,7 @@ export function PerformancePanel({ owner, version }: { owner: string; version: n
               {b.lots_covered > 0 && b.lots_skipped > 0 && (
                 <p className="t-meta">
                   {b.lots_skipped} purchase{b.lots_skipped === 1 ? " is" : "s are"} left out: no buy date, bought before{" "}
-                  {data.from ? shortDate(data.from) : "our price history starts"}, or no NSE price.
+                  {data.from ? dateYear(data.from) : "our price history starts"}, or no NSE price.
                 </p>
               )}
             </Card>

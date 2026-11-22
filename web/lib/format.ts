@@ -45,6 +45,11 @@ export function shortDate(iso: string): string {
   return asDate(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
 }
 
+/** "29 Dec 2023": a date with its year, for histories longer than a year. */
+export function dateYear(iso: string): string {
+  return asDate(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+}
+
 export function longDate(iso: string): string {
   return asDate(iso).toLocaleDateString("en-IN", {
     weekday: "long",

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { rupees, shortDate, signedRupees } from "@/lib/format";
+import { dateYear, rupees, signedRupees } from "@/lib/format";
 
 // Two series on one rupee axis: what the holdings were worth (the accent line, the subject) and
 // what had been paid for them (a neutral dashed reference). Both are named in the legend and
@@ -128,7 +128,7 @@ export function ValueChart({ points }: { points: ValuePoint[] }) {
           ))}
           {xLabels.map((i) => (
             <text key={i} x={x(i)} y={H - 6} fontSize="12.5" fill="var(--ink-3)" textAnchor={i === 0 ? "start" : i === last ? "end" : "middle"}>
-              {shortDate(points[i].date)}
+              {dateYear(points[i].date)}
             </text>
           ))}
           <path d={area} fill="var(--accent)" opacity="0.08" />
@@ -150,7 +150,7 @@ export function ValueChart({ points }: { points: ValuePoint[] }) {
               transform: tipAbove ? "translateY(-100%)" : undefined,
             }}
           >
-            <div className="text-ink-3">{shortDate(a.date)}</div>
+            <div className="text-ink-3">{dateYear(a.date)}</div>
             <div className="mt-1 flex justify-between gap-3">
               <span className="text-ink-2">Worth</span>
               <span className="text-sm font-bold tabular-nums">{rupees(a.value)}</span>
@@ -183,7 +183,7 @@ export function ValueChart({ points }: { points: ValuePoint[] }) {
             <tbody>
               {[...points].reverse().map((p) => (
                 <tr key={p.date} className="border-t border-line">
-                  <td className="px-4 py-2">{shortDate(p.date)}</td>
+                  <td className="px-4 py-2">{dateYear(p.date)}</td>
                   <td className="px-4 py-2">{rupees(p.value)}</td>
                   <td className="px-4 py-2">{rupees(p.invested)}</td>
                   <td className="px-4 py-2">{signedRupees(p.value - p.invested)}</td>

@@ -327,7 +327,7 @@ export interface PerformanceResponse {
   sessions: number;
   history: { date: string; value: number; invested: number }[];
   periods: {
-    key: "1w" | "1m" | "3m" | "6m" | "1y";
+    key: "1w" | "1m" | "3m" | "6m" | "1y" | "3y" | "5y";
     pct: number | null;
     benchmark_pct: number | null;
     lots_covered: number;
