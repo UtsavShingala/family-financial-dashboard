@@ -1,4 +1,3 @@
-import contextlib
 from datetime import date
 
 import httpx
@@ -48,8 +47,7 @@ def test_the_wrapper_skips_quietly_and_records(tmp_path, monkeypatch):
         raise httpx.HTTPStatusError("403", request=req, response=httpx.Response(403, request=req))
 
     job = bse_gate.guarded(refused)
-    with contextlib.suppress(httpx.HTTPStatusError):
-        job()
+    assert job() == {"skipped": "BSE still refusing (since 2026-11-23); next test tomorrow"}
     assert len(calls) == 1
     assert job() == {"skipped": "BSE cool-down: refused since 2026-11-23, tested today"}
     assert len(calls) == 1  # the second run did not ask BSE

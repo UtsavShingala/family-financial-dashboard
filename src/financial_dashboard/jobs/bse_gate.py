@@ -97,9 +97,13 @@ def guarded(fn: Callable[..., Any]) -> Callable[..., Any]:
         try:
             result = fn(*args, **kwargs)
         except Exception as e:
-            if is_refusal(e):
-                record(False, today)
-            raise
+            if not is_refusal(e):
+                raise  # a real failure, not BSE saying no
+            record(False, today)
+            # an expected answer during a block: noted, not a failed job, so the status banner
+            # stays for problems that need someone to look
+            since = _load().get("refused_since")
+            return {"skipped": f"BSE still refusing (since {since}); next test tomorrow"}
         record(True, today)
         return result
 
