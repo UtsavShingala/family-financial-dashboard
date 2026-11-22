@@ -144,6 +144,27 @@ def update(
         return True
 
 
+def check_dates(dates: dict[int, date | None], today: date) -> None:
+    """Pure: a buy date cannot be in the future."""
+    late = [i for i, d in dates.items() if d is not None and d > today]
+    if late:
+        raise HoldingError(f"a buy date is in the future (purchase {late[0]})")
+
+
+def set_dates(dates: dict[int, date | None], today: date) -> int:
+    """Set the buy date of many purchases in one go, touching nothing else. None clears a date.
+    All or nothing: an unknown purchase or a future date changes none of them."""
+    check_dates(dates, today)
+    with session() as s:
+        rows = {h.id: h for h in s.query(Holding).filter(Holding.id.in_(list(dates)))}
+        missing = sorted(set(dates) - set(rows))
+        if missing:
+            raise HoldingError(f"no such purchase: {missing[0]}")
+        for i, d in dates.items():
+            rows[i].buy_date = d
+    return len(dates)
+
+
 def delete(holding_id: int) -> bool:
     with session() as s:
         h = s.get(Holding, holding_id)

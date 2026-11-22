@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { LiquidityBadge } from "@/components/Badges";
+import { BuyDatesPanel } from "@/components/BuyDatesPanel";
 import { CompanyAvatar } from "@/components/CompanyAvatar";
 import { HoldingForm } from "@/components/HoldingForm";
 import { ActionBlock, ActionChip } from "@/components/ActionBlock";
@@ -256,6 +257,7 @@ function PositionRow({
 export default function PortfolioPage() {
   const [owner, setOwner] = useState("");
   const [adding, setAdding] = useState(false);
+  const [dating, setDating] = useState(false);
   // bumped after every write; the API ignores it, it only makes useApi fetch again
   const [version, setVersion] = useState(0);
   const { data, error, loading, stale } = useApi<PortfolioResponse>(`/portfolio${qs({ owner, v: version })}`);
@@ -268,6 +270,7 @@ export default function PortfolioPage() {
     );
   const t = data?.totals;
   const priceDate = data?.positions.find((p) => p.price_date)?.price_date;
+  const undated = data?.positions.reduce((n, p) => n + p.lots.filter((l) => !l.buy_date).length, 0) ?? 0;
 
   return (
     <div className="space-y-8">
@@ -283,6 +286,15 @@ export default function PortfolioPage() {
           >
             Risk and outlook →
           </Link>
+          {data && data.positions.length > 0 && !dating && (
+            <button
+              type="button"
+              onClick={() => setDating(true)}
+              className="inline-flex h-10 items-center rounded-lg border border-line bg-surface px-4 text-[0.9375rem] font-semibold text-ink-2 transition-colors hover:border-line-strong hover:text-ink"
+            >
+              {undated ? `Add buy dates (${undated} missing)` : "Buy dates"}
+            </button>
+          )}
           {!adding && (
             <button
               type="button"
@@ -294,6 +306,14 @@ export default function PortfolioPage() {
           )}
         </div>
       </PageHeader>
+
+      {dating && data && (
+        <BuyDatesPanel
+          positions={data.positions}
+          onClose={() => setDating(false)}
+          onSaved={reload}
+        />
+      )}
 
       {adding && (
         <Card className="p-5 sm:p-6">

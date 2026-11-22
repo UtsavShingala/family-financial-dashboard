@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from financial_dashboard.api.auth import require_user
+from financial_dashboard.core.time import today_ist
 from financial_dashboard.portfolio import holdings
 from financial_dashboard.read import portfolio as read_portfolio
 from financial_dashboard.read import risk as read_risk
@@ -25,6 +26,15 @@ class LotIn(BaseModel):
 
 class NewLotIn(LotIn):
     isin: str = Field(min_length=12, max_length=12)
+
+
+class DateIn(BaseModel):
+    id: int
+    buy_date: date | None = None
+
+
+class DatesIn(BaseModel):
+    dates: list[DateIn] = Field(min_length=1, max_length=500)
 
 
 @router.get("")
@@ -55,6 +65,16 @@ def add_holding(body: NewLotIn) -> dict:
         return {"id": holdings.add(**body.model_dump())}
     except holdings.HoldingError as e:
         raise HTTPException(status_code=422, detail=str(e)) from e
+
+
+@router.patch("/holdings/dates")
+def set_buy_dates(body: DatesIn) -> dict:
+    """Buy dates for many purchases at once, from the "Add buy dates" panel."""
+    try:
+        n = holdings.set_dates({d.id: d.buy_date for d in body.dates}, today_ist())
+    except holdings.HoldingError as e:
+        raise HTTPException(status_code=422, detail=str(e)) from e
+    return {"updated": n}
 
 
 @router.put("/holdings/{holding_id}")

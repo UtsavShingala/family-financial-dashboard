@@ -82,3 +82,16 @@ def test_owner_and_note_are_trimmed_and_blank_becomes_none():
     out = _clean(1, 1, "  Papa ", "   ")
     assert out["owner"] == "Papa"
     assert out["note"] is None
+
+
+def test_a_buy_date_in_the_future_is_refused():
+    from datetime import date
+
+    import pytest
+
+    from financial_dashboard.portfolio.holdings import HoldingError, check_dates
+
+    today = date(2026, 11, 22)
+    check_dates({1: date(2024, 3, 15), 2: None, 3: today}, today)  # past, cleared, today: fine
+    with pytest.raises(HoldingError):
+        check_dates({1: date(2024, 3, 15), 2: date(2026, 12, 1)}, today)
