@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 from financial_dashboard.api.auth import require_user
 from financial_dashboard.core.time import today_ist
 from financial_dashboard.portfolio import holdings
+from financial_dashboard.read import importer as read_importer
 from financial_dashboard.read import portfolio as read_portfolio
 from financial_dashboard.read import risk as read_risk
 
@@ -31,6 +32,28 @@ class NewLotIn(LotIn):
 class DateIn(BaseModel):
     id: int
     buy_date: date | None = None
+
+
+class PreviewIn(BaseModel):
+    broker: str = Field(max_length=40)
+    text: str = Field(max_length=2_000_000)  # a holdings export is a few KB
+    mapping: dict[str, str | None] | None = None
+
+
+class ImportRow(BaseModel):
+    isin: str = Field(min_length=12, max_length=12)
+    qty: float = Field(gt=0)
+    buy_price: float = Field(gt=0)
+    buy_date: date | None = None
+
+
+class ImportIn(BaseModel):
+    broker: str = Field(max_length=40)
+    rows: list[ImportRow] = Field(min_length=1, max_length=2000)
+    owner: str | None = Field(default=None, max_length=40)
+    replace: bool = False
+    headers: list[str] = Field(default_factory=list, max_length=200)
+    mapping: dict[str, str | None] = Field(default_factory=dict)
 
 
 class DatesIn(BaseModel):
@@ -65,6 +88,38 @@ def add_holding(body: NewLotIn) -> dict:
         return {"id": holdings.add(**body.model_dump())}
     except holdings.HoldingError as e:
         raise HTTPException(status_code=422, detail=str(e)) from e
+
+
+@router.get("/import/brokers")
+def import_brokers() -> dict:
+    return {"brokers": read_importer.brokers()}
+
+
+@router.post("/import/preview")
+def import_preview(body: PreviewIn) -> dict:
+    """What a broker's CSV would import, row by row. Writes nothing."""
+    try:
+        return read_importer.preview(body.broker, body.text, body.mapping)
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e)) from e
+
+
+@router.post("/import")
+def import_holdings(body: ImportIn) -> dict:
+    """Save the rows the person confirmed on the preview, and remember the broker's columns."""
+    lots = [holdings.NewLot(r.isin, r.qty, r.buy_price, r.buy_date) for r in body.rows]
+    try:
+        result = holdings.import_lots(
+            lots, body.owner, body.replace, note=f"imported from {body.broker}"
+        )
+    except holdings.HoldingError as e:
+        raise HTTPException(status_code=422, detail=str(e)) from e
+    if body.headers and body.mapping:
+        idx = {
+            f: body.headers.index(h) if h in body.headers else None for f, h in body.mapping.items()
+        }
+        read_importer.remember(body.broker, body.headers, idx)
+    return result
 
 
 @router.patch("/holdings/dates")

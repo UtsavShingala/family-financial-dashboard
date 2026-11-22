@@ -7,6 +7,9 @@ company is not on NSE) keeps its cost but is left out of value and profit, never
 from dataclasses import dataclass
 from datetime import date
 
+from sqlalchemy import delete as sql_delete
+from sqlalchemy import select
+
 from financial_dashboard.db.models import Holding, Instrument
 from financial_dashboard.db.session import session
 
@@ -142,6 +145,41 @@ def update(
         for k, v in {**fields, "buy_date": buy_date}.items():
             setattr(h, k, v)
         return True
+
+
+@dataclass(frozen=True)
+class NewLot:
+    isin: str
+    qty: float
+    buy_price: float
+    buy_date: date | None = None
+
+
+def import_lots(lots: list[NewLot], owner: str | None, replace: bool, note: str | None) -> dict:
+    """Save imported purchases in one transaction: all of them, or none if one is invalid.
+
+    `replace` first removes the purchases tagged with the same owner (untagged ones when owner
+    is empty), so re-importing a fresh export does not count every holding twice."""
+    if not lots:
+        raise HoldingError("nothing to import")
+    tag = (owner or "").strip()[:40] or None
+    rows = [
+        _clean(x.qty, x.buy_price, tag, note) | {"isin": x.isin, "buy_date": x.buy_date}
+        for x in lots
+    ]
+    with session() as s:
+        known = set(
+            s.scalars(select(Instrument.isin).where(Instrument.isin.in_({x.isin for x in lots})))
+        )
+        unknown = sorted({x.isin for x in lots} - known)
+        if unknown:
+            raise HoldingError(f"no company with ISIN {unknown[0]}")
+        removed = 0
+        if replace:
+            same = Holding.owner.is_(None) if tag is None else Holding.owner == tag
+            removed = s.execute(sql_delete(Holding).where(same)).rowcount or 0
+        s.add_all(Holding(**r) for r in rows)
+    return {"added": len(rows), "removed": removed}
 
 
 def check_dates(dates: dict[int, date | None], today: date) -> None:

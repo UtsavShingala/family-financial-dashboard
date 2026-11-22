@@ -1,0 +1,48 @@
+# Holdings import: which brokers the importer offers, and the column names it recognises.
+#
+# Any CSV works: the importer finds the header row, matches columns by name, and the person
+# importing can correct any column by hand; that choice is remembered per broker in
+# data/import_mappings.json, so a broker's format only has to be set once.
+#
+# `fields` are the names tried for every broker. A broker's `prefer` names are tried first, to
+# pick the right column when a file has several candidates (for example "Quantity Available" next
+# to "Quantity Long Term"). The broker-specific names below are a best guess, not verified against
+# a real export; a real file that matches differently is fixed by choosing the column once.
+# Names are compared after lower-casing and dropping spaces, punctuation and anything in brackets,
+# so "Avg. Cost (Rs)" and "avg cost" are the same.
+
+fields:
+  isin: [isin, isin code, isin no, isin number]
+  symbol: [symbol, trading symbol, tradingsymbol, nse symbol, scrip symbol, scrip, ticker, stock symbol,
+           instrument, security id, nse code, bse code, scrip code, code]
+  name: [company name, stock name, scrip name, security name, instrument name, share name, company,
+         stock, security, name, script name, scrip description, description]
+  qty: [quantity available, quantity, qty, net qty, net quantity, total qty, total quantity, holding qty,
+        holding quantity, available qty, free qty, balance qty, current qty, demat qty, dp qty, shares,
+        no of shares, units, holdings, closing balance]
+  price: [average price, avg price, average cost, avg cost, average buy price, avg buy price, buy average,
+          buy avg, buy avg price, average cost price, avg cost price, purchase price, purchase rate, buy price,
+          avg rate, average rate, cost price, avg trade price, wap, rate]
+  buy_date: [buy date, purchase date, trade date, date of purchase, acquisition date, date]
+
+brokers:
+  - {key: zerodha, label: "Zerodha (Kite / Console)", prefer: {qty: [quantity available], price: [average price]}}
+  - {key: groww, label: "Groww", prefer: {name: [stock name], price: [average buy price]}}
+  - {key: upstox, label: "Upstox"}
+  - {key: angelone, label: "Angel One"}
+  - {key: sharekhan, label: "Sharekhan"}
+  - {key: edelweiss, label: "Edelweiss / Nuvama"}
+  - {key: icicidirect, label: "ICICI Direct"}
+  - {key: hdfcsec, label: "HDFC Securities"}
+  - {key: kotak, label: "Kotak Securities / Neo"}
+  - {key: motilal, label: "Motilal Oswal"}
+  - {key: axisdirect, label: "Axis Direct"}
+  - {key: sbisec, label: "SBI Securities"}
+  - {key: iifl, label: "IIFL Securities"}
+  - {key: fivepaisa, label: "5paisa"}
+  - {key: dhan, label: "Dhan"}
+  - {key: paytm, label: "Paytm Money"}
+  - {key: anandrathi, label: "Anand Rathi"}
+  - {key: geojit, label: "Geojit"}
+  - {key: cdsl_nsdl, label: "CDSL / NSDL statement (CAS)"}
+  - {key: other, label: "Other / not listed"}

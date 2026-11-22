@@ -6,6 +6,7 @@ import { LiquidityBadge } from "@/components/Badges";
 import { BuyDatesPanel } from "@/components/BuyDatesPanel";
 import { CompanyAvatar } from "@/components/CompanyAvatar";
 import { HoldingForm } from "@/components/HoldingForm";
+import { ImportPanel } from "@/components/ImportPanel";
 import { ActionBlock, ActionChip } from "@/components/ActionBlock";
 import { FiguresPanel } from "@/components/FiguresPanel";
 import { HealthList } from "@/components/HealthList";
@@ -258,6 +259,7 @@ export default function PortfolioPage() {
   const [owner, setOwner] = useState("");
   const [adding, setAdding] = useState(false);
   const [dating, setDating] = useState(false);
+  const [importing, setImporting] = useState(false);
   // bumped after every write; the API ignores it, it only makes useApi fetch again
   const [version, setVersion] = useState(0);
   const { data, error, loading, stale } = useApi<PortfolioResponse>(`/portfolio${qs({ owner, v: version })}`);
@@ -286,6 +288,15 @@ export default function PortfolioPage() {
           >
             Risk and outlook →
           </Link>
+          {data && !importing && (
+            <button
+              type="button"
+              onClick={() => setImporting(true)}
+              className="inline-flex h-10 items-center rounded-lg border border-line bg-surface px-4 text-[0.9375rem] font-semibold text-ink-2 transition-colors hover:border-line-strong hover:text-ink"
+            >
+              Import from broker
+            </button>
+          )}
           {data && data.positions.length > 0 && !dating && (
             <button
               type="button"
@@ -306,6 +317,10 @@ export default function PortfolioPage() {
           )}
         </div>
       </PageHeader>
+
+      {importing && data && (
+        <ImportPanel positions={data.positions} owners={data.owners} onClose={() => setImporting(false)} onSaved={reload} />
+      )}
 
       {dating && data && (
         <BuyDatesPanel

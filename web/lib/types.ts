@@ -568,3 +568,37 @@ export interface OutlookResponse extends Partial<ShutOut> {
     with_drift_p95: number;
   };
 }
+
+export interface BrokerChoice {
+  key: string;
+  label: string;
+  remembered: boolean;
+}
+
+export type ImportField = "isin" | "symbol" | "name" | "qty" | "price" | "buy_date";
+
+export interface ImportRowPreview {
+  line: number;
+  given: string | null;
+  given_name: string | null;
+  qty: number | null;
+  buy_price: number | null;
+  buy_date: string | null;
+  isin: string | null;
+  symbol: string | null;
+  name: string | null;
+  matched_by: string | null;
+  status: "ok" | "unmatched" | "bad" | "skip";
+  problem: string | null;
+}
+
+export interface ImportPreview {
+  broker: string;
+  headers: string[];
+  header_line: number;
+  mapping: Record<ImportField, string | null>;
+  mapping_source: "yours" | "remembered" | "guessed";
+  rows: ImportRowPreview[];
+  counts: { ok: number; unmatched: number; bad: number; skip: number };
+  truncated: boolean;
+}
