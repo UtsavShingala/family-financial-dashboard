@@ -69,3 +69,26 @@ def test_nothing_before_2020_is_ever_planned():
     days = plan_days(date(2020, 1, 8), 30, have=set(), closed=set())
     assert min(days) == date(2020, 1, 1)
     assert all(d >= date(2020, 1, 1) for d in days)
+
+
+def test_a_renamed_company_is_followed_back_through_its_old_tickers():
+    from financial_dashboard.collect.nse.symbols import chain, parse
+
+    rows = parse(
+        b"NAME OF THE COMPANY,OLD SYMBOL,NEW SYMBOL,EFFECTIVE DATE\n"
+        b"ETERNAL LIMITED,ZOMATO,ETERNAL,09-APR-2025\n"
+        b"X LTD,OLDX,ZOMATO,01-JAN-2019\n"  # ZOMATO was some other company's ticker before
+        b"BROKEN ROW,,NEW,01-JAN-2020\n"
+    )
+    assert len(rows) == 2
+    changes = [(r["old_symbol"], r["new_symbol"], r["changed_on"]) for r in rows]
+    assert chain(changes, "ETERNAL") == [("ZOMATO", date(2025, 4, 9)), ("OLDX", date(2019, 1, 1))]
+    assert chain(changes, "TCS") == []
+    # a loop in the data must not hang
+    assert (
+        chain([("A", "B", date(2020, 1, 1)), ("B", "A", date(2021, 1, 1))], "A")
+        == [
+            ("B", date(2021, 1, 1)),
+            ("A", date(2020, 1, 1)),
+        ][:1]
+    )

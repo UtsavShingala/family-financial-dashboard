@@ -34,6 +34,7 @@ from financial_dashboard.portfolio.performance import (
     basket_return,
     value_history,
 )
+from financial_dashboard.read import lineage
 from financial_dashboard.read.calendar import is_results_meeting
 from financial_dashboard.read.events import display_symbol
 from financial_dashboard.read.stock import cap_bucket
@@ -171,7 +172,7 @@ def share_events_for(s, i: Instrument) -> list[splits.Resolved]:
     if i.nse_symbol:
         rows = s.execute(
             select(DailyBar.date, DailyBar.close, DailyBar.prev_close)
-            .where(DailyBar.symbol == i.nse_symbol)
+            .where(lineage.bar_filter(s, i.nse_symbol))
             .order_by(DailyBar.date)
         ).all()
     else:
@@ -465,8 +466,8 @@ def _bse_series(s, isin: str) -> Series:
 
 
 def series_for(s, i: Instrument) -> Series:
-    """One company's price history, from whichever exchange lists it."""
-    return _series(s, i.nse_symbol) if i.nse_symbol else _bse_series(s, i.isin)
+    """One company's price history, from whichever exchange lists it, through its old tickers."""
+    return _series(s, i.nse_symbol, renames=True) if i.nse_symbol else _bse_series(s, i.isin)
 
 
 def benchmark_series(s) -> Series:
@@ -474,10 +475,11 @@ def benchmark_series(s) -> Series:
     return _series(s, BENCHMARK_SYMBOL)
 
 
-def _series(s, symbol: str) -> Series:
+def _series(s, symbol: str, renames: bool = False) -> Series:
+    which = lineage.bar_filter(s, symbol) if renames else DailyBar.symbol == symbol
     rows = s.execute(
         select(DailyBar.date, DailyBar.close, DailyBar.prev_close)
-        .where(DailyBar.symbol == symbol, DailyBar.close.is_not(None))
+        .where(which, DailyBar.close.is_not(None))
         .order_by(DailyBar.date)
     ).all()
     return Series([Bar(r.date, r.close, r.prev_close) for r in rows])

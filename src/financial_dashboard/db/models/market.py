@@ -239,3 +239,15 @@ class MfNav(Base, IngestedMixin):
 
 # JSON kept generic so the same models run on SQLite now and Postgres later
 RawJSON = JSON
+
+
+class SymbolChange(Base, IngestedMixin):
+    """An NSE ticker rename, from symbolchange.csv: price history under `old_symbol` before
+    `changed_on` belongs to the company that trades as `new_symbol` from then on."""
+
+    __tablename__ = "symbol_change"
+
+    old_symbol: Mapped[str] = mapped_column(String(20), primary_key=True)
+    changed_on: Mapped[date] = mapped_column(Date, primary_key=True)
+    new_symbol: Mapped[str] = mapped_column(String(20), index=True, nullable=False)
+    company: Mapped[str | None] = mapped_column(String(200))

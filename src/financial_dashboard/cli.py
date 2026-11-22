@@ -174,6 +174,15 @@ def reconcile(days: int = typer.Option(7, help="how many days back to verify")) 
         raise typer.Exit(1)
 
 
+@app.command("symbol-changes")
+def symbol_changes() -> None:
+    """Load NSE's list of ticker renames (one small file), so renamed companies keep their history."""
+    from financial_dashboard.jobs.collect import collect_symbol_changes
+    from financial_dashboard.jobs.runner import run_job
+
+    typer.echo(run_job("symbol_changes", collect_symbol_changes))
+
+
 @app.command("backfill-prices")
 def backfill_prices(
     days_back: int = typer.Option(370, help="how far back to go, in calendar days"),

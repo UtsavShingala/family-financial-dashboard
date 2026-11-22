@@ -23,6 +23,7 @@ from financial_dashboard.db.models.market import (
     MfNav,
     NewsItem,
     Shareholding,
+    SymbolChange,
 )
 from financial_dashboard.db.models.portfolio import Holding, Sale
 
@@ -35,6 +36,7 @@ __all__ = [
     "BseDailyBar",
     "BulkBlockDeal",
     "CorporateAction",
+    "SymbolChange",
     "DailyBar",
     "EventOutcome",
     "Fundamental",

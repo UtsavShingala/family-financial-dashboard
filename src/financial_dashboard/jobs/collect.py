@@ -19,6 +19,7 @@ from financial_dashboard.collect.nse import (
     indices,
     industry,
     shareholding,
+    symbols,
 )
 from financial_dashboard.collect.nse.client import NseClient
 from financial_dashboard.collect.yf import bars as yf_bars
@@ -40,6 +41,7 @@ from financial_dashboard.db.models import (
     MfNav,
     NewsItem,
     Shareholding,
+    SymbolChange,
 )
 from financial_dashboard.db.session import session, upsert
 from financial_dashboard.normalise import instruments as norm_instruments
@@ -260,6 +262,17 @@ def collect_board_meetings(day: date | None = None) -> dict:
     with session() as s:
         n = upsert(s, BoardMeeting, recs, ["symbol", "meeting_date", "purpose"])
     return {"upserted": n}
+
+
+def collect_symbol_changes() -> dict:
+    """NSE's ticker renames: one small file, so a renamed company keeps its whole price history."""
+    data = symbols.fetch()
+    if data is None:
+        raise RuntimeError("NSE sent no symbol-change file")
+    rows = symbols.parse(data)
+    with session() as s:
+        n = upsert(s, SymbolChange, rows, ["old_symbol", "changed_on"])
+    return {"renames": len(rows), "upserted": n}
 
 
 def collect_corporate_actions(day: date | None = None) -> dict:

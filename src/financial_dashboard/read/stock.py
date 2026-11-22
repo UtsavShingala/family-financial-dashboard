@@ -19,6 +19,7 @@ from financial_dashboard.db.models import (
     Shareholding,
 )
 from financial_dashboard.db.session import session
+from financial_dashboard.read import lineage
 from financial_dashboard.read.events import _base_query, display_symbol, event_dict, pdf_url
 from financial_dashboard.score.moved import MoveCalculator, to_ist
 
@@ -153,7 +154,7 @@ def _bars(s, i: Instrument) -> list[dict]:
     if i.nse_symbol:
         rows = s.scalars(
             select(DailyBar)
-            .where(DailyBar.symbol == i.nse_symbol)
+            .where(lineage.bar_filter(s, i.nse_symbol))  # through old tickers after a rename
             .order_by(DailyBar.date.desc())
             .limit(260)
         ).all()
