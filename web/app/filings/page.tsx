@@ -4,6 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { EventFilters } from "@/components/EventFilters";
 import { ALL_INDEX, IndexPicker, useIndexes } from "@/components/IndexPicker";
+import { MineToggle } from "@/components/MineToggle";
 import { EventList } from "@/components/EventList";
 import { ChevronLeft, ChevronRight } from "@/components/Icons";
 import { Loading } from "@/components/States";
@@ -40,11 +41,14 @@ function Filings() {
   const [type, setType] = useState("");
   const [mainboard, setMainboard] = useState(true);
   const [index, setIndex] = useState(ALL_INDEX);
+  const [mine, setMine] = useState(false);
   const indexes = useIndexes();
+  // with "My stocks" on, a holding listed on the SME board must not be filtered away
+  const board = mine ? false : mainboard;
   const path =
     range === "1"
-      ? `/today${qs({ day, type, mainboard, index })}`
-      : `/week${qs({ days: Number(range), type, mainboard, limit: 60, index })}`;
+      ? `/today${qs({ day, type, mainboard: board, index, mine })}`
+      : `/week${qs({ days: Number(range), type, mainboard: board, limit: 60, index, mine })}`;
   const state = useApi<EventsResponse>(path);
   const { data } = state;
 
@@ -93,6 +97,7 @@ function Filings() {
             </button>
           ))}
         </div>
+        <MineToggle mine={mine} onChange={setMine} />
         <IndexPicker value={index} onChange={setIndex} options={indexes} />
       </EventFilters>
 

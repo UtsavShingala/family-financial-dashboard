@@ -30,6 +30,20 @@ def _check_index(key: str | None) -> None:
         raise HTTPException(status_code=400, detail=f"unknown index {key!r}")
 
 
+def _scope(index: str | None, mine: bool) -> tuple[set[str] | None, set[str] | None]:
+    """Which companies a list page shows, as (ISINs, NSE symbols); None means every company.
+
+    The index filter and "My stocks" combine: both on means the family's holdings that are in
+    that index."""
+    _check_index(index)
+    isins, symbols = universe.isins(index), universe.symbols(index)
+    if mine:
+        held_isins, held_symbols = home.held()
+        isins = held_isins if isins is None else isins & held_isins
+        symbols = held_symbols if symbols is None else symbols & held_symbols
+    return isins, symbols
+
+
 @router.get("/home")
 def home_page() -> dict:
     """Home: the portfolio at a glance, what needs a look, news and dates for held companies."""
@@ -78,8 +92,9 @@ def today(
     revisions: bool = False,
     mainboard: bool = False,
     index: str | None = None,
+    mine: bool = False,
 ) -> dict:
-    _check_index(index)
+    isins, _ = _scope(index, mine)
     d = day or today_ist()
     rows = events.events(
         d,
@@ -87,7 +102,7 @@ def today(
         event_type=type,
         include_revisions=revisions,
         mainboard_only=mainboard,
-        isins=universe.isins(index),
+        isins=isins,
     )
     return {"day": d.isoformat(), "count": len(rows), "events": rows}
 
@@ -100,14 +115,13 @@ def week(
     limit: int = Query(40, ge=1, le=200),
     end: date | None = None,
     index: str | None = None,
+    mine: bool = False,
 ) -> dict:
     """The 'worth a look' list: most material filings of the last N days, mainboard by default."""
-    _check_index(index)
+    isins, _ = _scope(index, mine)
     e = end or today_ist()
     s = e - timedelta(days=days - 1)
-    rows = events.events(
-        s, e, event_type=type, mainboard_only=mainboard, limit=limit, isins=universe.isins(index)
-    )
+    rows = events.events(s, e, event_type=type, mainboard_only=mainboard, limit=limit, isins=isins)
     return {"from": s.isoformat(), "to": e.isoformat(), "count": len(rows), "events": rows}
 
 
@@ -124,14 +138,10 @@ def results(
     days: int = Query(14, ge=1, le=60),
     results_only: bool = False,
     index: str | None = None,
+    mine: bool = False,
 ) -> dict:
-    _check_index(index)
-    return calendar.upcoming(
-        days=days,
-        results_only=results_only,
-        isins=universe.isins(index),
-        symbols=universe.symbols(index),
-    )
+    isins, symbols = _scope(index, mine)
+    return calendar.upcoming(days=days, results_only=results_only, isins=isins, symbols=symbols)
 
 
 @router.get("/search")
