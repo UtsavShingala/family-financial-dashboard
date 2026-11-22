@@ -220,6 +220,11 @@ def series_for(s, i: Instrument) -> Series:
     return _series(s, i.nse_symbol) if i.nse_symbol else _bse_series(s, i.isin)
 
 
+def benchmark_series(s) -> Series:
+    """The index fund's price history: the yardstick, and the calendar of sessions."""
+    return _series(s, BENCHMARK_SYMBOL)
+
+
 def _series(s, symbol: str) -> Series:
     rows = s.execute(
         select(DailyBar.date, DailyBar.close, DailyBar.prev_close)

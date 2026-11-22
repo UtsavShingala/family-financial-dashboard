@@ -452,6 +452,7 @@ dependencies = [
     { name = "fastapi" },
     { name = "feedparser" },
     { name = "httpx", extra = ["http2"] },
+    { name = "numpy" },
     { name = "openai" },
     { name = "pandas" },
     { name = "pdfplumber" },
@@ -475,7 +476,6 @@ dev = [
 ]
 quant = [
     { name = "arch" },
-    { name = "numpy" },
 ]
 
 [package.metadata]
@@ -487,7 +487,7 @@ requires-dist = [
     { name = "feedparser", specifier = ">=6" },
     { name = "httpx", extras = ["http2"], specifier = ">=0.28" },
     { name = "import-linter", marker = "extra == 'dev'", specifier = ">=2" },
-    { name = "numpy", marker = "extra == 'quant'", specifier = ">=2" },
+    { name = "numpy", specifier = ">=2" },
     { name = "openai", specifier = ">=1" },
     { name = "pandas", specifier = ">=2" },
     { name = "pdfplumber", specifier = ">=0.11" },

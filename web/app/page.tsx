@@ -7,6 +7,7 @@ import { ChevronRight } from "@/components/Icons";
 import { NewsRow } from "@/components/NewsRow";
 import { NewsStoryRow } from "@/components/NewsStoryRow";
 import { CardSkeletons, ErrorNote, Honesty } from "@/components/States";
+import { MoodBadge } from "@/components/MoodBadge";
 import { Card, PageHeader, SectionTitle, StatTile } from "@/components/ui";
 import { useApi } from "@/components/useApi";
 import { inDays, longDate, pct, rupees, shortDate, signedRupees, splitAmount } from "@/lib/format";
@@ -102,6 +103,7 @@ export default function HomePage() {
 
       {data && (
         <>
+          {data.mood && <MoodBadge mood={data.mood} href="/risk" />}
           {t ? (
             <Card className="grid grid-cols-2 lg:grid-cols-4 lg:divide-x lg:divide-line">
               <div className="p-5 sm:px-6">

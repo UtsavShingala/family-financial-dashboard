@@ -12,7 +12,7 @@ from sqlalchemy import select
 from financial_dashboard.core.time import today_ist
 from financial_dashboard.db.models import Holding, Instrument
 from financial_dashboard.db.session import session
-from financial_dashboard.read import calendar, events, news_feed, portfolio
+from financial_dashboard.read import calendar, events, news_feed, portfolio, risk
 
 MY_NEWS_DAYS = 7
 COMING_UP_DAYS = 14
@@ -80,4 +80,5 @@ def home() -> dict:
         },
         "market_top": market,
         "news_top": top_news,
+        "mood": risk.market_mood(),
     }

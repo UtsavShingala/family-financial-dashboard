@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 from financial_dashboard.api.auth import require_user
 from financial_dashboard.portfolio import holdings
 from financial_dashboard.read import portfolio as read_portfolio
+from financial_dashboard.read import risk as read_risk
 
 router = APIRouter(
     prefix="/api/portfolio", tags=["portfolio"], dependencies=[Depends(require_user)]
@@ -34,6 +35,18 @@ def get_portfolio(owner: str | None = None) -> dict:
 @router.get("/performance")
 def get_performance(owner: str | None = None) -> dict:
     return read_portfolio.performance(owner=owner or None)
+
+
+@router.get("/risk")
+def get_risk(owner: str | None = None) -> dict:
+    """How far each holding has fallen before, how it moves with the market and with the rest."""
+    return read_risk.risk(owner=owner or None)
+
+
+@router.get("/outlook")
+def get_outlook(owner: str | None = None) -> dict:
+    """How wide a year can be for today's holdings: reshuffled past days, not a forecast."""
+    return read_risk.outlook(owner=owner or None)
 
 
 @router.post("/holdings", status_code=201)

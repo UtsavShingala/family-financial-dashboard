@@ -18,7 +18,7 @@ const H = 300;
 const TIP_H = 112; // tallest the tooltip gets, for the flip decision only
 const PAD = { top: 14, right: 72, bottom: 30, left: 8 };
 
-function niceTicks(min: number, max: number, count = 4): number[] {
+export function niceTicks(min: number, max: number, count = 4): number[] {
   const span = max - min || 1;
   const raw = span / count;
   const mag = 10 ** Math.floor(Math.log10(raw));
@@ -29,7 +29,7 @@ function niceTicks(min: number, max: number, count = 4): number[] {
 }
 
 /** 1,25,000 -> "1.25 L", 2,40,00,000 -> "2.4 Cr": axis labels stay short in Indian units. */
-function shortRupees(v: number): string {
+export function shortRupees(v: number): string {
   if (v >= 1e7) return `${(v / 1e7).toFixed(v >= 1e8 ? 1 : 2).replace(/\.?0+$/, "")} Cr`;
   if (v >= 1e5) return `${(v / 1e5).toFixed(v >= 1e6 ? 1 : 2).replace(/\.?0+$/, "")} L`;
   if (v >= 1e3) return `${(v / 1e3).toFixed(0)}k`;

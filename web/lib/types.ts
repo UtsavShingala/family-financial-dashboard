@@ -188,6 +188,7 @@ export interface HomeResponse {
   };
   market_top: FilingEvent[];
   news_top: NewsStory[];
+  mood: MarketMood | null;
 }
 
 export interface SearchResult {
@@ -430,4 +431,139 @@ export interface FlowsResponse {
   net_5d: Record<string, number | null>;
   net_20d: Record<string, number | null>;
   days: { date: string; FII: number | null; DII: number | null }[];
+}
+
+export interface Drawdown {
+  worst_pct: number;
+  peak: string;
+  trough: string;
+  recovered: string | null;
+  sessions_to_recover: number | null;
+  sessions_since_trough: number;
+  current_pct: number;
+  high: string;
+}
+
+export interface MarketMood {
+  label: "calm" | "normal" | "stormy";
+  swing_pct: number;
+  percentile: number;
+  below_high_pct: number;
+  sessions: number;
+  as_of?: string;
+  benchmark?: string;
+}
+
+export interface ShutOut {
+  left_out: { symbol: string; sessions: number; value: number | null }[];
+  unpriced: { symbol: string }[];
+  filled: string[];
+}
+
+export interface RiskHolding {
+  isin: string;
+  symbol: string;
+  name: string;
+  value: number;
+  weight_pct: number;
+  risk_share_pct: number;
+  vol_pct: number | null;
+  beta: number | null;
+  beta_r2: number | null;
+  beta_weeks: number;
+  beta_hidden: string | null;
+  from: string;
+  sessions: number;
+  filled: boolean;
+  drawdown: Drawdown | null;
+  moves_with: string[];
+}
+
+export interface RiskResponse extends Partial<ShutOut> {
+  owner: string | null;
+  owners: string[];
+  empty: boolean;
+  benchmark?: string;
+  from?: string;
+  to?: string;
+  sessions?: number;
+  portfolio?: {
+    value: number;
+    holdings: number;
+    vol_pct: number | null;
+    bench_vol_pct: number | null;
+    beta: number | null;
+    beta_r2: number | null;
+    beta_weeks: number;
+    drawdown: Drawdown | null;
+    bench_drawdown: Drawdown | null;
+    underwater: { date: string; portfolio: number; bench: number }[];
+  };
+  together?: {
+    bets: number;
+    bets_bad_days: number;
+    bad_days: number;
+    money_spread: number;
+    avg_corr: number;
+    ceiling: number | null;
+    groups: { symbols: string[]; money_pct: number; risk_pct: number; avg_corr: number }[];
+    group_min_corr: number;
+  };
+  holdings?: RiskHolding[];
+  mood?: MarketMood | null;
+}
+
+export interface OutlookSummary {
+  value_now: number;
+  end: { p05: number; p10: number; p25: number; p50: number; p75: number; p90: number; p95: number };
+  worst5_avg: number | null;
+  fall_median_pct: number;
+  fall_bad_pct: number;
+  down_years: number;
+}
+
+export interface StressReplay {
+  name: string;
+  kind: "named" | "worst";
+  from: string;
+  to: string;
+  sessions: number;
+  mine: { end_change: number; end_pct: number; worst_change: number; worst_pct: number; worst_at: string };
+  fund: { end_change: number; end_pct: number; worst_change: number; worst_pct: number; worst_at: string };
+}
+
+export interface FanPoint {
+  step: number;
+  p05: number;
+  p25: number;
+  p50: number;
+  p75: number;
+  p95: number;
+  bench_p50: number;
+  bench_p05: number;
+}
+
+export interface OutlookResponse extends Partial<ShutOut> {
+  owner: string | null;
+  owners: string[];
+  empty: boolean;
+  benchmark?: string;
+  window_from?: string;
+  window_to?: string;
+  window_sessions?: number;
+  horizon_sessions?: number;
+  paths?: number;
+  mean_block?: number;
+  mine?: OutlookSummary;
+  fund?: OutlookSummary;
+  fan?: FanPoint[];
+  stress?: StressReplay[];
+  checks?: {
+    p05_block_1: number;
+    p05_block_10: number;
+    p05_block_40: number;
+    with_drift_p05: number;
+    with_drift_p50: number;
+    with_drift_p95: number;
+  };
 }

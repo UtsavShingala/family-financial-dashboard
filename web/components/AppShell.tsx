@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { Activity, Briefcase, Calendar, FileText, HomeIcon, LogOut, Logo, Newspaper, PanelLeft, Search, TrendingUp } from "@/components/Icons";
+import { Activity, Briefcase, Calendar, FileText, HomeIcon, LogOut, Logo, Newspaper, PanelLeft, Search, Shield, TrendingUp } from "@/components/Icons";
 import { StatusBanner, StatusFooter, statusWords, useStatus } from "@/components/SiteStatus";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { api } from "@/lib/api";
@@ -38,7 +38,14 @@ const GROUPS: { title: string; items: Item[] }[] = [
       { href: "/search", label: "Search", short: "Search", Icon: Search, railOnly: true },
     ],
   },
-  { title: "Yours", items: [{ href: "/portfolio", label: "Portfolio", short: "Portfolio", Icon: Briefcase, tab: true }] },
+  {
+    title: "Yours",
+    items: [
+      { href: "/portfolio", label: "Portfolio", short: "Portfolio", Icon: Briefcase, tab: true },
+      // sidebar only, like Movers: the phone tab bar keeps five
+      { href: "/risk", label: "Risk", short: "Risk", Icon: Shield },
+    ],
+  },
   // on phones Status lives in the top bar, so the tab bar keeps five everyday pages
   { title: "System", items: [{ href: "/status", label: "Status", short: "Status", Icon: Activity }] },
 ];

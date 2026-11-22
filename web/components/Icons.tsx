@@ -146,6 +146,11 @@ export const Activity = (p: P) => (
     <path d="M3 12h4l2.5-6 5 12 2.5-6h4" />
   </Svg>
 );
+export const Shield = (p: P) => (
+  <Svg {...p}>
+    <path d="M12 3l7 3v5.5c0 4.4-3 8-7 9.5-4-1.5-7-5.1-7-9.5V6l7-3z" />
+  </Svg>
+);
 export const TrendingUp = (p: P) => (
   <Svg {...p}>
     <path d="M3 17l6-6 4 4 8-8M15 7h6v6" />
