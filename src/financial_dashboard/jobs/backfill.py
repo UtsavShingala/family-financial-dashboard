@@ -30,6 +30,14 @@ log = logging.getLogger(__name__)
 
 MAX_EMPTY_STREAK = 3
 MAX_FAILS_IN_A_ROW = 4
+FAILURE_PAUSE_S, FAILURE_PAUSE_MAX_S = 60.0, 300.0
+
+
+def failure_pause(fails_in_a_row: int) -> float:
+    """Seconds to wait after the nth failure in a row: 1 min, 2 min, 3 min ... at most 5."""
+    return min(FAILURE_PAUSE_MAX_S, FAILURE_PAUSE_S * fails_in_a_row)
+
+
 # No history before this day, for any data: it keeps the February-March 2020 crash in the record
 # (a start in April 2020 would begin at the COVID low and flatter every return).
 EARLIEST_HISTORY = date(2020, 1, 1)
@@ -143,6 +151,9 @@ def backfill_prices(
                 if fails_in_a_row >= MAX_FAILS_IN_A_ROW:  # network down or NSE refusing us
                     note = f"stopped: {fails_in_a_row} days failed in a row at {day}"
                     break
+                # wait out a short outage before the next day: on 22 Nov 2026 a one-minute
+                # network blip failed four days inside 30 seconds and ended a nine-hour run
+                sleep(failure_pause(fails_in_a_row))
             else:
                 fails_in_a_row = 0
     finally:

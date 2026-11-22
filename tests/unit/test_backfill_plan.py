@@ -92,3 +92,9 @@ def test_a_renamed_company_is_followed_back_through_its_old_tickers():
             ("A", date(2020, 1, 1)),
         ][:1]
     )
+
+
+def test_failures_are_waited_out_longer_each_time():
+    from financial_dashboard.jobs.backfill import failure_pause
+
+    assert [failure_pause(n) for n in (1, 2, 3, 9)] == [60, 120, 180, 300]
