@@ -17,12 +17,13 @@ $npm = (Get-Command npm.cmd).Source
 $logDir = Join-Path $repo "data\logs"
 New-Item -ItemType Directory -Force $logDir | Out-Null
 
-# The scheduler syncs the environment (it starts first); the servers use --no-sync, because a
-# running scheduler holds financial-dashboard.exe and a sync would fail trying to replace it.
+# All three use --no-sync. They start together at logon, and whichever runs first holds
+# financial-dashboard.exe, so a sync in any of the others would fail trying to replace it and that
+# process would never start. After changing dependencies, run `uv sync` by hand with them stopped.
 @"
 @echo off
 cd /d "$repo"
-"$uv" run financial-dashboard scheduler >> "$logDir\scheduler.log" 2>&1
+"$uv" run --no-sync financial-dashboard scheduler >> "$logDir\scheduler.log" 2>&1
 "@ | Set-Content -Path (Join-Path $repo "scripts\run_scheduler.cmd") -Encoding ASCII
 
 @"
