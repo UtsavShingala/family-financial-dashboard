@@ -266,6 +266,7 @@ export interface Figures {
   pe: number | null;
   pb: number | null;
   roe: number | null;
+    roe_as_of?: string | null;
   opm: number | null;
   npm: number | null;
   mcap_cr: number | null;

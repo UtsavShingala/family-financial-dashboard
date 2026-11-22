@@ -53,7 +53,11 @@ export function FiguresPanel({
           note={loss ? "a loss per share" : "over the last year"}
         />
         <Item label="Price / book" value={one(f.pb)} note="against what it owns" />
-        <Item label="Return on equity" value={one(f.roe, "%")} note="earned on shareholders' money" />
+        <Item
+          label="Return on equity"
+          value={one(f.roe, "%")}
+          note={f.roe_as_of ? `as of ${f.roe_as_of.slice(8, 10)}/${f.roe_as_of.slice(5, 7)}/${f.roe_as_of.slice(0, 4)}: quarterly filings carry no equity` : "earned on shareholders' money"}
+        />
         <Item label="Profit margin" value={one(f.npm, "%")} note={`operating ${one(f.opm, "%")}`} />
         <Item label="Market value" value={f.mcap_cr ? crore(f.mcap_cr) : "—"} note="the whole company" />
       </div>

@@ -84,6 +84,21 @@ def _fundamentals(s) -> dict[str, Fundamental]:
     return {f.isin: f for f in rows}
 
 
+def _last_roe(s) -> dict[str, tuple[float, date]]:
+    """The most recent ROE on record per company, with its date. NSE's quarterly results carry no
+    equity, so newer rows have none; ROE moves slowly (a year's profit over equity), and the last
+    known figure, shown with its date, says more than silence."""
+    rows = s.execute(
+        select(Fundamental.isin, Fundamental.roe, Fundamental.as_of)
+        .where(Fundamental.roe.is_not(None))
+        .order_by(Fundamental.isin, Fundamental.as_of.desc())
+    ).all()
+    out: dict[str, tuple[float, date]] = {}
+    for isin, roe, as_of in rows:
+        out.setdefault(isin, (roe, as_of))
+    return out
+
+
 def _industry_pe(s, figures: dict[str, Fundamental]) -> dict[str, tuple[float, int]]:
     """Industry -> (middle P/E, how many companies). The middle company, not the average, so one
     richly priced name cannot make a whole industry look expensive."""
@@ -345,6 +360,7 @@ def portfolio(owner: str | None = None) -> dict:
         add_weights(positions)
         bench = benchmark_series(s)
         figures = _fundamentals(s)
+        last_roe = _last_roe(s)
         industry_pe = _industry_pe(s, figures)
         owners_by_isin = _ownership(s)
         priced = sum(1 for p in positions if p["value"] is not None)
@@ -357,7 +373,11 @@ def portfolio(owner: str | None = None) -> dict:
                     "eps": f.eps,
                     "pe": f.pe,
                     "pb": f.pb,
-                    "roe": f.roe,
+                    "roe": f.roe if f.roe is not None else last_roe.get(i.isin, (None, None))[0],
+                    # set only when the ROE is older than the other figures
+                    "roe_as_of": None
+                    if f.roe is not None or i.isin not in last_roe
+                    else last_roe[i.isin][1].isoformat(),
                     "opm": f.opm,
                     "npm": f.npm,
                     "mcap_cr": f.mcap_cr,
@@ -379,7 +399,7 @@ def portfolio(owner: str | None = None) -> dict:
                 if held_by
                 else None
             )
-            observations = check(_facts(s, i, p, bench, today, f, industry_pe, held_by))
+            observations = check(_facts(s, i, p, bench, today, f, industry_pe, held_by, last_roe))
             p["health"] = [asdict(o) for o in observations]
             p["action"] = asdict(decide(observations, p["weight_pct"], priced))
 
@@ -560,6 +580,7 @@ def _facts(
     figures: Fundamental | None = None,
     industry_pe: dict[str, tuple[float, int]] | None = None,
     held_by: list[Shareholding] | None = None,
+    last_roe: dict[str, tuple[float, date]] | None = None,
 ) -> HoldingFacts:
     """Gather what the health rules need for one company. Small, indexed queries only."""
     series = series_for(s, i)
@@ -622,7 +643,11 @@ def _facts(
         results_in_days=results_in,
         eps=figures.eps if figures else None,
         pe=figures.pe if figures else None,
-        roe=figures.roe if figures else None,
+        roe=(
+            figures.roe
+            if figures and figures.roe is not None
+            else (last_roe or {}).get(i.isin, (None, None))[0]
+        ),
         industry=i.industry,
         industry_pe=(industry_pe or {}).get(i.industry or "", (None, 0))[0],
         industry_n=(industry_pe or {}).get(i.industry or "", (None, 0))[1],
