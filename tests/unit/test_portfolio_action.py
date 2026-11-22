@@ -102,10 +102,17 @@ def test_weight_and_liquidity_do_not_count_towards_the_three():
     assert a.code == "hard_to_exit"  # one stock caution + thin trading, but not a review
 
 
-def test_a_big_loss_with_a_weak_trend_is_review_even_with_two_cautions():
+def test_a_big_loss_with_a_weak_trend_is_one_fall_seen_twice():
+    # below the buy price and below the averages: both are the price, so no review on their own
     a = decide([caution("big_loss"), caution("below_long_avg")], weight_pct=5.0, n_positions=7)
+    assert a.code == "hold"
+    assert "price" in a.why
+
+
+def test_a_big_loss_with_weak_accounts_is_review():
+    a = decide([caution("big_loss"), caution("loss_making")], weight_pct=5.0, n_positions=7)
     assert a.code == "review"
-    assert "loss on your price" in a.why and "price weakness" in a.why
+    assert "loss on your price" in a.why and "no profit" in a.why
 
 
 def test_a_big_loss_alone_is_not_enough():

@@ -44,10 +44,15 @@ KIND = {
 # Where each kind comes from. A review asks for agreement between two of these three, because
 # within one of them the signs move together: a stock below its averages is usually also off its
 # high and behind the index, and that is one opinion repeated, not three.
+#
+# A loss on the family's own buy price is the price too, measured from the day of purchase: a
+# stock that fell 25% is below its averages and below what was paid for it, one fall seen twice.
+# Counting it as its own area put 13 of 76 holdings under review on price alone (Nov 2026). It is
+# still shown as a warning; it just cannot make a review without the accounts or the owners.
 CATEGORY = {
     "price weakness": "price",
     "behind the market": "price",
-    "loss on your price": "your position",
+    "loss on your price": "price",
     "expensive": "the accounts",
     "no profit": "the accounts",
     "weak returns": "the accounts",
