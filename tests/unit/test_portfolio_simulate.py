@@ -46,7 +46,7 @@ def test_centred_puts_the_middle_year_at_today():
     idx = sim.stationary_indices(400, 4000, 250, 20, rng)
     values0 = np.full(5, 200.0)
     s = sim.centred(r, values0, idx)
-    assert np.median(s.end) == pytest.approx(1000.0, rel=0.01)
+    assert np.median(s.end) == pytest.approx(1000.0, rel=1e-9)  # exact, not estimated
 
 
 def test_summary_counts_and_orders():

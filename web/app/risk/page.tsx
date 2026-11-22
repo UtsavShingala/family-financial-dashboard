@@ -342,6 +342,7 @@ function Outlook({ o }: { o: OutlookResponse }) {
 
 function Stress({ o }: { o: OutlookResponse }) {
   const rows = o.stress ?? [];
+  const pending = o.stress_pending ?? [];
   if (!rows.length) return null;
   const label = (s: StressReplay) =>
     s.kind === "worst" ? `${s.name.replace(" on record", "")} since ${monthYear(o.window_from!)}` : s.name;
@@ -377,8 +378,8 @@ function Stress({ o }: { o: OutlookResponse }) {
         </ul>
       </Card>
       <p className="t-meta">
-        Today&apos;s holdings, in today&apos;s quantities, taken day by day through a real stretch of the past. The COVID crash of 2020, the
-        2022 fall and the 2024–25 smallcap slide join this list once older prices are loaded.
+        Today&apos;s holdings, in today&apos;s quantities, taken day by day through a real stretch of the past.
+        {pending.length > 0 && ` Joins this list once older prices are loaded: ${pending.join(", ")}.`}
       </p>
     </section>
   );

@@ -558,6 +558,7 @@ export interface OutlookResponse extends Partial<ShutOut> {
   fund?: OutlookSummary;
   fan?: FanPoint[];
   stress?: StressReplay[];
+  stress_pending?: string[];
   checks?: {
     p05_block_1: number;
     p05_block_10: number;

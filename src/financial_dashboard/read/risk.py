@@ -317,10 +317,13 @@ def _build_outlook(b: Basket) -> dict:
 
     stress = []
     plain_use = plain[:, use]
+    pending = []
     for name, start, end in EPISODES:
         span = _rows_between(b.days, start, end)
         if span:
             stress.append(_stress(name, "named", span, plain_use, values0, b))
+        else:
+            pending.append(name)
     for length, name in WORST_RUNS:
         span = _worst_rows(b.market, length)
         if span:
@@ -340,6 +343,7 @@ def _build_outlook(b: Basket) -> dict:
         "fund": sim.summarise(fund, total),
         "fan": fan,
         "stress": stress,
+        "stress_pending": pending,  # named episodes the price history does not reach yet
         "filled": [b.symbols[j] for j in filled if j in use],
         "left_out": young,
         "unpriced": unpriced,

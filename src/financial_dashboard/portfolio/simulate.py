@@ -100,9 +100,20 @@ def centred(returns: np.ndarray, values0: np.ndarray, idx: np.ndarray) -> Simula
 
     The factor comes from a pilot on the first paths; since every path scales by the same
     factor**t, the shift moves the whole fan and leaves its width alone."""
+    length = idx.shape[1]
+    total = float(values0.sum())
     pilot = simulate(returns, values0, idx[:PILOT_PATHS])
-    factor = (float(values0.sum()) / float(np.median(pilot.end))) ** (1.0 / idx.shape[1])
-    return simulate(returns, values0, idx, daily_factor=factor)
+    factor = (total / float(np.median(pilot.end))) ** (1.0 / length)
+    full = simulate(returns, values0, idx, daily_factor=factor)
+    # The pilot's median is an estimate, so finish the job exactly on all the paths: a further
+    # common factor c**(t / length) moves every path's value at session t by the same amount,
+    # which puts the middle end value exactly at today. The worst falls are left as simulated;
+    # a residual shift of well under 1% over a year cannot move them visibly.
+    c = total / float(np.median(full.end))
+    scale = np.array([c ** (s / length) for s in full.steps])
+    return Simulated(
+        end=full.end * c, worst_fall_pct=full.worst_fall_pct, fan=full.fan * scale, steps=full.steps
+    )
 
 
 def summarise(sim: Simulated, value_now: float) -> dict:

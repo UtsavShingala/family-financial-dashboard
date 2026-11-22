@@ -275,15 +275,24 @@ export default function PortfolioPage() {
         title="Portfolio"
         subtitle="What the family holds, priced at the last closing price. Add each purchase with its quantity and buy price."
       >
-        {!adding && (
-          <button
-            type="button"
-            onClick={() => setAdding(true)}
-            className="h-10 rounded-lg bg-accent px-5 text-[0.9375rem] font-bold text-on-accent transition-opacity hover:opacity-90"
+        <div className="flex flex-wrap items-center gap-3">
+          {/* the Risk page is sidebar-only, so phones reach it from here */}
+          <Link
+            href="/risk"
+            className="inline-flex h-10 items-center rounded-lg border border-line bg-surface px-4 text-[0.9375rem] font-semibold text-ink-2 transition-colors hover:border-line-strong hover:text-ink"
           >
-            + Add a stock
-          </button>
-        )}
+            Risk and outlook →
+          </Link>
+          {!adding && (
+            <button
+              type="button"
+              onClick={() => setAdding(true)}
+              className="h-10 rounded-lg bg-accent px-5 text-[0.9375rem] font-bold text-on-accent transition-opacity hover:opacity-90"
+            >
+              + Add a stock
+            </button>
+          )}
+        </div>
       </PageHeader>
 
       {adding && (
