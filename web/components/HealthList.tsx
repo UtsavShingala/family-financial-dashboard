@@ -1,4 +1,5 @@
 import { AlertTriangle, Info } from "@/components/Icons";
+import { RuleRecordNote } from "@/components/RuleRecord";
 import type { Observation } from "@/lib/types";
 
 // Tone is a status, so it never travels as colour alone: each line carries an icon and a word.
@@ -45,7 +46,10 @@ export function HealthList({ items }: { items: Observation[] }) {
                   <t.Icon className="h-3.5 w-3.5" />
                   {t.word}
                 </span>
-                <span className="text-[0.9375rem] leading-relaxed text-ink">{o.text}</span>
+                <span className="min-w-0">
+                  <span className="text-[0.9375rem] leading-relaxed text-ink">{o.text}</span>
+                  <RuleRecordNote code={o.code} />
+                </span>
               </li>
             );
           })}

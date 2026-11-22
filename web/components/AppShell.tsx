@@ -50,6 +50,7 @@ const GROUPS: { title: string; items: Item[] }[] = [
       { href: "/portfolio", label: "Portfolio", short: "Portfolio", Icon: Briefcase, tab: true },
       // sidebar only, like Movers: the phone tab bar keeps five
       { href: "/risk", label: "Risk", short: "Risk", Icon: Shield },
+      { href: "/track-record", label: "Track record", short: "Record", Icon: Activity },
     ],
   },
   // on phones Status lives in the top bar, so the tab bar keeps five everyday pages

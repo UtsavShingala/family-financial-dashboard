@@ -203,6 +203,15 @@ def backfill_prices(
     typer.echo(run_job("backfill_prices", partial(run, since=start), days_back, max_days, pause))
 
 
+@app.command()
+def replay() -> None:
+    """Test the price warnings on history (about a minute). On demand, not scheduled."""
+    from financial_dashboard.jobs.replay import run
+    from financial_dashboard.jobs.runner import run_job
+
+    typer.echo(run_job("replay", run))
+
+
 @app.command("repair-session")
 def repair_session(
     day: str = typer.Argument(..., help="the trading day to load, YYYY-MM-DD"),

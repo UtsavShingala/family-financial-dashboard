@@ -668,3 +668,44 @@ export interface WeeklyBrief {
   ahead: { meetings: ResultsResponse["meetings"]; corporate_actions: ResultsResponse["corporate_actions"] };
   market: { flows_5d: Record<string, number | null>; flows_as_of: string | null; mood: MarketMood | null; stories: NewsStory[] };
 }
+
+export interface RuleScore {
+  rule: string;
+  label: string;
+  tone: "caution" | "good";
+  window: number;
+  outcome: "trailed" | "fell" | "beat";
+  period: "all" | "2020-23" | "2024-26";
+  n_flags: number;
+  n_months: number;
+  hits: number;
+  hit_rate: number | null;
+  base_rate: number | null;
+  lift: number | null;
+  low: number | null;
+  high: number | null;
+  shuffle_p95: number | null;
+  beats_random: boolean | null;
+  median_excess: number | null;
+  enough: boolean;
+}
+
+export interface RuleSummary {
+  label: string;
+  tone: "caution" | "good";
+  outcome: "trailed" | "beat";
+  window: number;
+  verdict: string;
+  main: RuleScore;
+  early: RuleScore | null;
+  late: RuleScore | null;
+  fell: RuleScore | null;
+}
+
+export interface RuleRecords {
+  ran_at?: string;
+  code_version?: string | null;
+  params: { from: string; to: string; months: number; universe: number; cases: number; trail_points: number; fall_pct: number; split: string; benchmark: string; symbols: number } | null;
+  summary: Record<string, RuleSummary>;
+  rows: RuleScore[];
+}

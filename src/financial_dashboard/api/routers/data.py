@@ -18,6 +18,7 @@ from financial_dashboard.read import (
     news_feed,
     search,
     stock,
+    track_record,
     universe,
 )
 
@@ -49,6 +50,12 @@ def _scope(index: str | None, mine: bool) -> tuple[set[str] | None, set[str] | N
 def weekly_brief() -> dict:
     """The family's week: holdings against the Nifty fund, movers, filings, dividends, next week."""
     return brief.weekly()
+
+
+@router.get("/research/rules")
+def rule_record() -> dict:
+    """How often each price warning was right on 2021-2026 history, against the base rate."""
+    return track_record.latest() or {"summary": {}, "rows": [], "params": None}
 
 
 @router.get("/home")

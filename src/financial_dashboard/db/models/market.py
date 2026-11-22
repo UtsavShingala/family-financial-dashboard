@@ -283,3 +283,16 @@ class QuarterResult(Base, IngestedMixin):
     profit_cr: Mapped[float | None] = mapped_column(Float)
     revenue_cr: Mapped[float | None] = mapped_column(Float)
     xbrl_url: Mapped[str | None] = mapped_column(String(300))
+
+
+class ReplayRun(Base):
+    """One replay of the portfolio rules on history: the code it ran, its settings, its numbers.
+    Kept whole per run, so every hit rate on a page traces back to the exact rules behind it."""
+
+    __tablename__ = "replay_run"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    ran_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    code_version: Mapped[str | None] = mapped_column(String(40))
+    params: Mapped[dict] = mapped_column(JSON, nullable=False)
+    results: Mapped[list] = mapped_column(JSON, nullable=False)
