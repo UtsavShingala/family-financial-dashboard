@@ -38,6 +38,10 @@ class SaleIn(BaseModel):
     note: str | None = Field(default=None, max_length=200)
 
 
+class AdjustIn(BaseModel):
+    include_unconfirmed: bool = False
+
+
 class DateIn(BaseModel):
     id: int
     buy_date: date | None = None
@@ -119,7 +123,11 @@ def import_holdings(body: ImportIn) -> dict:
     lots = [holdings.NewLot(r.isin, r.qty, r.buy_price, r.buy_date) for r in body.rows]
     try:
         result = holdings.import_lots(
-            lots, body.owner, body.replace, note=f"imported from {body.broker}"
+            lots,
+            body.owner,
+            body.replace,
+            note=f"imported from {body.broker}",
+            adjusted_to=today_ist(),
         )
     except holdings.HoldingError as e:
         raise HTTPException(status_code=422, detail=str(e)) from e
@@ -144,6 +152,25 @@ def delete_sale(sale_id: int) -> dict:
     if not holdings.delete_sale(sale_id):
         raise HTTPException(status_code=404, detail="no such sale")
     return {"ok": True}
+
+
+@router.post("/holdings/{holding_id}/adjust-splits")
+def adjust_splits(holding_id: int, body: AdjustIn) -> dict:
+    """Bring a purchase into today's share terms after splits or bonuses since it was bought.
+    The split is worked out again here, never taken from the request."""
+    plan = read_portfolio.split_plan(holding_id)
+    if plan is None:
+        raise HTTPException(status_code=422, detail="no split or bonus to adjust for")
+    if not plan["confirmed"] and not body.include_unconfirmed:
+        raise HTTPException(
+            status_code=422,
+            detail="this split is read from prices only; confirm it against the announcement",
+        )
+    try:
+        holdings.apply_split(holding_id, plan["factor"], date.fromisoformat(plan["through"]))
+    except holdings.HoldingError as e:
+        raise HTTPException(status_code=422, detail=str(e)) from e
+    return {"ok": True, **plan}
 
 
 @router.patch("/holdings/dates")

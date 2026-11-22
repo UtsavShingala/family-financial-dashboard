@@ -19,6 +19,9 @@ class Holding(Base):
     buy_price: Mapped[float] = mapped_column(Float, nullable=False)
     buy_date: Mapped[date | None] = mapped_column(Date)
     note: Mapped[str | None] = mapped_column(String(200))
+    # splits and bonuses up to this day are already in qty and buy_price: set when a purchase is
+    # adjusted, and on import (a broker's export always shows today's shares)
+    split_adjusted_to: Mapped[date | None] = mapped_column(Date)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, nullable=False
     )

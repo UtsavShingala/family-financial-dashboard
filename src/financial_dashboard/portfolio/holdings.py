@@ -27,6 +27,7 @@ class Lot:
     owner: str | None = None
     buy_date: date | None = None
     note: str | None = None
+    split_adjusted_to: date | None = None  # splits up to here are already in qty and price
 
 
 @dataclass(frozen=True)
@@ -178,7 +179,13 @@ class NewLot:
     buy_date: date | None = None
 
 
-def import_lots(lots: list[NewLot], owner: str | None, replace: bool, note: str | None) -> dict:
+def import_lots(
+    lots: list[NewLot],
+    owner: str | None,
+    replace: bool,
+    note: str | None,
+    adjusted_to: date | None = None,
+) -> dict:
     """Save imported purchases in one transaction: all of them, or none if one is invalid.
 
     `replace` first removes the purchases tagged with the same owner (untagged ones when owner
@@ -186,8 +193,10 @@ def import_lots(lots: list[NewLot], owner: str | None, replace: bool, note: str 
     if not lots:
         raise HoldingError("nothing to import")
     tag = (owner or "").strip()[:40] or None
+    # a broker's export shows today's shares, so splits up to `adjusted_to` are already in it
     rows = [
-        _clean(x.qty, x.buy_price, tag, note) | {"isin": x.isin, "buy_date": x.buy_date}
+        _clean(x.qty, x.buy_price, tag, note)
+        | {"isin": x.isin, "buy_date": x.buy_date, "split_adjusted_to": adjusted_to}
         for x in lots
     ]
     with session() as s:
@@ -255,6 +264,22 @@ def delete_sale(sale_id: int) -> bool:
         if row is None:
             return False
         s.delete(row)
+        return True
+
+
+def apply_split(holding_id: int, factor: float, through: date) -> bool:
+    """Bring one purchase into today's share terms: factor times the shares at 1/factor the
+    price, so the money paid stays the same. `through` is the last split it now includes."""
+    if not factor or factor <= 0:
+        raise HoldingError("not a valid split")
+    with session() as s:
+        h = s.get(Holding, holding_id)
+        if h is None:
+            return False
+        h.qty = h.qty * factor
+        h.buy_price = h.buy_price / factor
+        h.split_adjusted_to = through
+        _check_sales_covered(s, {h.isin})
         return True
 
 

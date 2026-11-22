@@ -14,6 +14,7 @@ import { ArrowDownRight, ArrowUpRight, Minus } from "@/components/Icons";
 import { PerformancePanel } from "@/components/PerformancePanel";
 import { ReturnsStrip } from "@/components/ReturnsStrip";
 import { SalesBlock } from "@/components/SalesBlock";
+import { SplitNote } from "@/components/SplitNote";
 import { CardSkeletons, Empty, ErrorNote, Honesty } from "@/components/States";
 import { Card, Chip, PageHeader, SectionTitle, StatTile, controlClass, segmentBtn, segmentWrap } from "@/components/ui";
 import { useApi } from "@/components/useApi";
@@ -235,6 +236,7 @@ function PositionRow({
                     {lot.note && ` · ${lot.note}`}
                   </span>{" "}
                   {lot.owner && <Chip>{lot.owner}</Chip>}
+                  <SplitNote lot={lot} onChanged={onChanged} />
                 </div>
                 {confirming === lot.id ? (
                   <div className="flex items-center gap-2 text-sm">

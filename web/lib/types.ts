@@ -208,6 +208,16 @@ export interface Lot {
   buy_price: number;
   buy_date: string | null;
   note: string | null;
+  split?: SplitSince | null;
+}
+
+export interface SplitSince {
+  factor: number;
+  confirmed: boolean;
+  through: string;
+  new_qty: number;
+  new_price: number;
+  events: { date: string; factor: number; confirmed: boolean; what: string }[];
 }
 
 export interface Position {
