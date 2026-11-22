@@ -142,3 +142,11 @@ def test_a_smaller_market_years_ago_is_not_a_thin_day():
     assert check_day_sizes(sizes).status == OK
     sizes[date(2020, 1, 30)] = 900
     assert "30 Jan 2020" in check_day_sizes(sizes).detail
+
+
+def test_only_scheduled_jobs_count():
+    from financial_dashboard.measure.doctor import scheduled_jobs
+
+    names = scheduled_jobs()
+    assert {"eod", "nse_sweep", "backup", "results"} <= names
+    assert "fundamentals" not in names  # taken off the schedule: its old failure must not linger

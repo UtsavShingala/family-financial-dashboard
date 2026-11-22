@@ -13,6 +13,7 @@ from dataclasses import asdict, dataclass
 from datetime import UTC, date, datetime, timedelta
 from statistics import median
 
+import yaml
 from sqlalchemy import func, select, text
 
 from financial_dashboard.core.settings import settings
@@ -280,6 +281,15 @@ def check_disk(free_gb: float) -> Finding:
     return Finding("disk", WARN if free_gb < LOW_DISK_GB else OK, title, detail)
 
 
+def scheduled_jobs() -> set[str]:
+    """Job names in config/schedules.yaml. Only these count for "collectors are running": a job
+    taken off the schedule (the BSE figures job, 22 Nov 2026) would otherwise show its last
+    failure for ever, and a one-off manual run is not a collector."""
+    path = settings.config_dir / "schedules.yaml"
+    jobs = (yaml.safe_load(path.read_text(encoding="utf-8")) or {}).get("jobs") or {}
+    return {spec["job"] for spec in jobs.values() if isinstance(spec, dict) and spec.get("job")}
+
+
 def _closed_days() -> set[date]:
     path = settings.data_dir / "eod" / "closed_days.txt"
     if not path.exists():
@@ -367,7 +377,7 @@ def run_checks() -> list[Finding]:
     ]
 
     return [
-        check_jobs(latest, datetime.now(UTC)),
+        check_jobs([r for r in latest if r["job"] in scheduled_jobs()], datetime.now(UTC)),
         check_prices_fresh(last_day, today, _closed_days()),
         check_duplicate_days([(d, float(v or 0), float(c or 0)) for d, _, v, c in per_day]),
         check_day_sizes({d: n for d, n, _, _ in per_day}),
