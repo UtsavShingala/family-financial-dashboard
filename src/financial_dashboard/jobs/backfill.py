@@ -21,6 +21,7 @@ from financial_dashboard.collect.nse import eod
 from financial_dashboard.collect.nse.client import NseClient
 from financial_dashboard.collect.nse.holidays import special_sessions
 from financial_dashboard.core.http import Client
+from financial_dashboard.core.routes import route
 from financial_dashboard.core.settings import settings
 from financial_dashboard.core.time import today_ist
 from financial_dashboard.db.models import BseDailyBar, DailyBar, Instrument
@@ -165,6 +166,55 @@ def backfill_prices(
         "failed_days": ",".join(failed),
         "upserted": rows_total,
         "note": note,
+    }
+
+
+def repair_session(day: date, file_day: date | None = None, legacy: bool = False) -> dict:
+    """Load one trading day the normal backfill could not: from the delivery file NSE published
+    under another day's name (Diwali Muhurat 2021: 4 Nov's data sits in the file named 5 Nov),
+    or from the older CM bhavcopy when the delivery file is unreadable (8 Aug 2022 was served as
+    an Excel file). The date inside the file must be `day`. Takes `day` off the closed list."""
+    client = NseClient()
+    try:
+        if legacy:
+            url = route("archives", "legacy_bhavcopy").format(
+                yyyy=day.year, mon=day.strftime("%b").upper(), dd=day.strftime("%d")
+            )
+            data = client.get_bytes(url)
+            if data is None:
+                raise RuntimeError(f"no bhavcopy for {day}")
+            frame = eod.parse_legacy_bhavcopy(data, day)
+        else:
+            name = file_day or day
+            data = client.get_bytes(
+                route("archives", "delivery").format(ddmmyyyy=name.strftime("%d%m%Y"))
+            )
+            if data is None:
+                raise RuntimeError(f"no delivery file named {name}")
+            inside = eod.file_day(data)
+            if inside != day:
+                raise RuntimeError(f"the file named {name} holds {inside}, not {day}")
+            frame = eod.parse_delivery(data, day)
+    finally:
+        client.close()
+    with session() as s:
+        isin_by_symbol = dict(
+            s.execute(
+                select(Instrument.nse_symbol, Instrument.isin).where(
+                    Instrument.nse_symbol.is_not(None)
+                )
+            ).all()
+        )
+        rows = [dict(r, isin=isin_by_symbol.get(r["symbol"])) for r in frame.to_dicts()]
+        n = upsert(s, DailyBar, rows, ["symbol", "date"])
+    path = closed_days_path()
+    if path.exists():
+        kept = [x for x in path.read_text(encoding="utf-8").split() if x != day.isoformat()]
+        path.write_text("".join(f"{x}\n" for x in kept), encoding="utf-8")
+    return {
+        "date": day.isoformat(),
+        "rows": n,
+        "source": "bhavcopy" if legacy else f"file {(file_day or day).isoformat()}",
     }
 
 

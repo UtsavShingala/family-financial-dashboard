@@ -3,6 +3,7 @@
 # Add the next one from the NSE circular when it is announced (Budget day, Muhurat on a weekend,
 # disaster-recovery drills). The data doctor's "missing session" check catches one we forgot.
 sessions:
+  - {date: 2020-02-01, occasion: Union Budget}
   - {date: 2020-11-14, occasion: Muhurat trading}
   - {date: 2023-11-12, occasion: Muhurat trading}
   - {date: 2024-01-20, occasion: Special live session}

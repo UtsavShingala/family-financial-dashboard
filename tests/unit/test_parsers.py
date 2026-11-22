@@ -160,3 +160,29 @@ def test_quarterly_results_list_and_xbrl():
         {"period_end": date(2023, 12, 31), "eps": 10.0, "profit_cr": 1, "revenue_cr": 1}
     ]
     assert trailing(gap) is None  # a missing quarter would understate the year
+
+
+def test_legacy_bhavcopy_gives_the_same_bar_shape():
+    import io
+    import zipfile
+    from datetime import date
+
+    import pytest
+
+    from financial_dashboard.collect.nse.eod import parse_legacy_bhavcopy
+
+    csv_text = (
+        "SYMBOL,SERIES,OPEN,HIGH,LOW,CLOSE,LAST,PREVCLOSE,TOTTRDQTY,TOTTRDVAL,TIMESTAMP,TOTALTRADES,ISIN,\n"
+        "TCS,EQ,3300,3350,3290,3340.5,3341,3310,1000,3340500,08-AUG-2022,500,INE467B01029,\n"
+        "SOMEBOND,N1,100,100,100,100,100,100,1,100,08-AUG-2022,1,INE000000000,\n"
+    )
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("cm08AUG2022bhav.csv", csv_text)
+    rows = parse_legacy_bhavcopy(buf.getvalue(), date(2022, 8, 8)).to_dicts()
+    assert [r["symbol"] for r in rows] == ["TCS"]  # equity series only
+    r = rows[0]
+    assert (r["close"], r["prev_close"], r["date"]) == (3340.5, 3310.0, date(2022, 8, 8))
+    assert r["turnover_lacs"] == 33.405 and r["deliv_pct"] is None
+    with pytest.raises(ValueError):
+        parse_legacy_bhavcopy(buf.getvalue(), date(2022, 8, 9))  # the file is for another day

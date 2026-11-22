@@ -133,6 +133,39 @@ def parse_delivery(data: bytes, day: date) -> pl.DataFrame:
     )
 
 
+def parse_legacy_bhavcopy(data: bytes, day: date) -> pl.DataFrame:
+    """Daily bars from NSE's older CM bhavcopy zip (published until July 2024), in the same
+    shape as parse_delivery but without delivery or average price. Used where the delivery file
+    for a day is unreadable: NSE served 8 Aug 2022's as an Excel file under a .csv name."""
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        raw = z.read(z.namelist()[0])
+    df = pl.read_csv(io.BytesIO(raw), infer_schema_length=0)
+    df = df.rename({c: c.strip() for c in df.columns})
+    df = df.with_columns([pl.col(c).str.strip_chars() for c in df.columns])
+    stamp = df["TIMESTAMP"][0] if df.height else None
+    if stamp and datetime.strptime(stamp, "%d-%b-%Y").date() != day:
+        raise ValueError(f"bhavcopy holds {stamp}, not {day}")
+    df = df.filter(pl.col("SERIES").is_in(EQUITY_SERIES))
+    num = lambda c: pl.col(c).replace("-", None).cast(pl.Float64, strict=False)  # noqa: E731
+    return df.select(
+        symbol=pl.col("SYMBOL"),
+        series=pl.col("SERIES"),
+        date=pl.lit(day),
+        prev_close=num("PREVCLOSE"),
+        open=num("OPEN"),
+        high=num("HIGH"),
+        low=num("LOW"),
+        last=num("LAST"),
+        close=num("CLOSE"),
+        vwap=pl.lit(None, dtype=pl.Float64),
+        volume=num("TOTTRDQTY"),
+        turnover_lacs=num("TOTTRDVAL") / 1e5,
+        trades=num("TOTALTRADES"),
+        deliv_qty=pl.lit(None, dtype=pl.Float64),
+        deliv_pct=pl.lit(None, dtype=pl.Float64),
+    )
+
+
 def parse_bhavcopy_isins(data: bytes) -> dict[str, str]:
     """symbol -> ISIN for equity series from the UDiFF zip."""
     with zipfile.ZipFile(io.BytesIO(data)) as z:

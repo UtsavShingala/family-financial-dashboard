@@ -203,6 +203,22 @@ def backfill_prices(
     typer.echo(run_job("backfill_prices", partial(run, since=start), days_back, max_days, pause))
 
 
+@app.command("repair-session")
+def repair_session(
+    day: str = typer.Argument(..., help="the trading day to load, YYYY-MM-DD"),
+    from_file: str = typer.Option(None, help="the day whose file NSE put this session in"),
+    legacy: bool = typer.Option(False, help="read NSE's older CM bhavcopy instead"),
+) -> None:
+    """Load one trading day the backfill missed (one or two requests)."""
+    from datetime import date
+
+    from financial_dashboard.jobs.backfill import repair_session as run
+    from financial_dashboard.jobs.runner import run_job
+
+    file_day = date.fromisoformat(from_file) if from_file else None
+    typer.echo(run_job("repair_session", run, date.fromisoformat(day), file_day, legacy))
+
+
 @app.command("backfill-bse")
 def backfill_bse(
     days_back: int = typer.Option(370, help="how far back to go, in calendar days"),
