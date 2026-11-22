@@ -8,7 +8,7 @@ import { CardSkeletons, Empty, ErrorNote } from "@/components/States";
 import { Card, Chip, PageHeader, SectionTitle, segmentBtn, segmentWrap } from "@/components/ui";
 import { useApi } from "@/components/useApi";
 import { qs } from "@/lib/api";
-import { crore, inDays, shortDate, splitAmount, weekday } from "@/lib/format";
+import { crore, inDays, pct, shortDate, splitAmount, weekday } from "@/lib/format";
 import type { ResultsResponse } from "@/lib/types";
 
 type Meeting = ResultsResponse["meetings"][number];
@@ -117,6 +117,14 @@ export default function CalendarPage() {
                         {m.is_results && <Chip>Results</Chip>}
                         {m.mcap_cr !== null && <span className="t-meta ml-auto font-semibold tabular-nums">{crore(m.mcap_cr)}</span>}
                       </div>
+                      {m.last_results && m.last_results.ret_1d !== null && (
+                        <p className="mt-1 text-[0.8125rem] text-ink-2">
+                          Last results ({shortDate(m.last_results.filed_on)}): next session{" "}
+                          <strong className={m.last_results.ret_1d >= 0 ? "text-up" : "text-down"}>{pct(m.last_results.ret_1d, 1)}</strong>
+                          {m.last_results.mkt_1d !== null && ` against ${pct(m.last_results.mkt_1d, 1)} for the market`}
+                          {m.last_results.ret_5d !== null && ` · five sessions ${pct(m.last_results.ret_5d, 1)}`}
+                        </p>
+                      )}
                       {(m.description ?? m.purpose) && (
                         <p className="t-meta mt-1.5 line-clamp-2 leading-relaxed">{m.description ?? m.purpose}</p>
                       )}

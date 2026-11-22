@@ -163,6 +163,7 @@ export interface ResultsResponse {
     purpose: string | null;
     description: string | null;
     is_results: boolean;
+    last_results?: { filed_on: string; ret_1d: number | null; mkt_1d: number | null; ret_5d: number | null; mkt_5d: number | null } | null;
   }[];
   corporate_actions: {
     ex_date: string;

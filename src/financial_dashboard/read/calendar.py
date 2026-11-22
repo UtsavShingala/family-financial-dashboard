@@ -5,7 +5,13 @@ from datetime import timedelta
 from sqlalchemy import or_, select
 
 from financial_dashboard.core.time import today_ist
-from financial_dashboard.db.models import BoardMeeting, CorporateAction, Instrument
+from financial_dashboard.db.models import (
+    Announcement,
+    BoardMeeting,
+    CorporateAction,
+    EventOutcome,
+    Instrument,
+)
 from financial_dashboard.db.session import session
 
 RESULT_WORDS = ("result", "financial", "quarter", "audited", "unaudited")
@@ -14,6 +20,46 @@ RESULT_WORDS = ("result", "financial", "quarter", "audited", "unaudited")
 def is_results_meeting(purpose: str | None, description: str | None) -> bool:
     text = f"{purpose or ''} {description or ''}".lower()
     return any(w in text for w in RESULT_WORDS)
+
+
+def _round(v: float | None) -> float | None:
+    return round(v, 2) if v is not None else None
+
+
+def _last_results(s, isins: set[str]) -> dict[str, dict]:
+    """For each company, how its price moved after its most recent results filing on record:
+    next session and five sessions, each next to the market's move over the same days."""
+    if not isins:
+        return {}
+    rows = s.execute(
+        select(
+            Announcement.isin,
+            Announcement.filed_on,
+            EventOutcome.ret_1d,
+            EventOutcome.mkt_1d,
+            EventOutcome.ret_5d,
+            EventOutcome.mkt_5d,
+        )
+        .join(EventOutcome, EventOutcome.announcement_id == Announcement.id)
+        .where(
+            Announcement.isin.in_(isins),
+            Announcement.event_type == "RESULT",
+            EventOutcome.ret_1d.is_not(None),
+        )
+        .order_by(Announcement.isin, Announcement.filed_at.desc())
+    ).all()
+    out: dict[str, dict] = {}
+    for isin, filed, r1, m1, r5, m5 in rows:
+        if isin not in out:
+            out[isin] = {
+                "filed_on": filed.isoformat(),
+                # event_outcome stores percentages already (1.2 means +1.2%)
+                "ret_1d": _round(r1),
+                "mkt_1d": _round(m1),
+                "ret_5d": _round(r5),
+                "mkt_5d": _round(m5),
+            }
+    return out
 
 
 def upcoming(
@@ -42,6 +88,9 @@ def upcoming(
                 )
             )
         rows = s.execute(mq).all()
+        last = _last_results(
+            s, {i.isin for m, i in rows if i and is_results_meeting(m.purpose, m.description)}
+        )
         meetings = []
         for m, i in rows:
             results = is_results_meeting(m.purpose, m.description)
@@ -58,6 +107,7 @@ def upcoming(
                     "purpose": m.purpose,
                     "description": m.description,
                     "is_results": results,
+                    "last_results": last.get(i.isin) if (results and i) else None,
                 }
             )
         aq = (
