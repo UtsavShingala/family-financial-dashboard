@@ -22,6 +22,9 @@ jobs:
   holidays:           { job: holidays,            cron: "0 7 1 * *" }
   board_meetings:     { job: board_meetings,      cron: "0 20 * * *" }
   corporate_actions:  { job: corporate_actions,   cron: "5 20 * * *" }
+  ipos:               { job: ipos,                cron: "15 18 * * *" }             # NSE IPO lists, ~2-5 requests (agreed 22 Nov 2026)
+  index_closes:       { job: index_closes,        cron: "50 19 * * mon-fri" }       # every index's close, 1 request (agreed 22 Nov 2026)
+  index_closes_retry: { job: index_closes,        cron: "5 21 * * mon-fri" }        # asks NSE only if 19:50 got nothing
   deals:              { job: deals,               cron: "10 20 * * *" }
   amfi:               { job: amfi,                cron: "30 23 * * *" }
   rss:                { job: rss,                 cron: "15,45 * * * *" }       # news every half hour

@@ -35,6 +35,7 @@ from financial_dashboard.db.models import (
     Fundamental,
     Holding,
     Holiday,
+    IndexClose,
     IndexMember,
     Instrument,
     IntradayBar,
@@ -301,6 +302,24 @@ def collect_ipos(sleep=time.sleep) -> dict:
                 row.status = "closed"
                 closed += 1
     return {"listed": len(issues), "upserted": n, "closed": closed}
+
+
+def collect_index_closes(day: date | None = None) -> dict:
+    """Every NSE index's close for the last session: one small file. Skips a day already stored,
+    so the evening retry asks NSE only when the first try got nothing."""
+    from financial_dashboard.collect.nse import index_close
+
+    day = day or last_trading_day(today_ist())
+    with session() as s:
+        if s.scalar(select(IndexClose.date).where(IndexClose.date == day).limit(1)):
+            return {"date": day.isoformat(), "upserted": 0, "note": "already stored"}
+    data = index_close.fetch(day)
+    if data is None:
+        return {"date": day.isoformat(), "upserted": 0, "note": "no file yet"}
+    rows = index_close.parse(data, day)
+    with session() as s:
+        n = upsert(s, IndexClose, rows, ["index_name", "date"]) if rows else 0
+    return {"date": day.isoformat(), "indices": len(rows), "upserted": n}
 
 
 def collect_symbol_changes() -> dict:

@@ -73,3 +73,20 @@ def test_nse_industry_list_maps_isin_to_industry_and_rejects_a_changed_layout():
     assert parse(good) == {"INE377N01017": "Capital Goods"}
     with pytest.raises(ValueError):
         parse(b"Name,Sector\nX,Y\n")
+
+
+def test_index_close_file_keeps_only_its_own_day():
+    from datetime import date
+
+    from financial_dashboard.collect.nse.index_close import parse
+
+    data = (
+        b"Index Name,Index Date,Open Index Value,High Index Value,Low Index Value,Closing Index Value,"
+        b"Points Change,Change(%),Volume,Turnover (Rs. Cr.),P/E,P/B,Div Yield\n"
+        b"Nifty 50,20-11-2026,25368,25808.8,25345.2,25800.6,286.3,1.12,428344270,42565.93,21.02,3.17,1.32\n"
+        b"Nifty 500,20-11-2026,23750.8,24089.05,23722.75,24088.8,191.65,.8,2471465334,103750.8,22.5,3.37,1.19\n"
+        b"Stale Index,19-11-2026,1,1,1,1,0,0,0,0,-,-,-\n"
+    )
+    rows = parse(data, date(2026, 11, 20))
+    assert [r["index_name"] for r in rows] == ["Nifty 50", "Nifty 500"]
+    assert rows[1]["close"] == 24088.8 and rows[1]["pe"] == 22.5 and rows[1]["div_yield"] == 1.19

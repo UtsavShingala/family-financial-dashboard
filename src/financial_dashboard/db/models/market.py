@@ -251,3 +251,20 @@ class SymbolChange(Base, IngestedMixin):
     changed_on: Mapped[date] = mapped_column(Date, primary_key=True)
     new_symbol: Mapped[str] = mapped_column(String(20), index=True, nullable=False)
     company: Mapped[str | None] = mapped_column(String(200))
+
+
+class IndexClose(Base, IngestedMixin):
+    """One NSE index on one day, from ind_close_all: the close and the index's own valuation."""
+
+    __tablename__ = "index_close"
+
+    index_name: Mapped[str] = mapped_column(String(80), primary_key=True)
+    date: Mapped[date] = mapped_column(Date, primary_key=True)
+    open: Mapped[float | None] = mapped_column(Float)
+    high: Mapped[float | None] = mapped_column(Float)
+    low: Mapped[float | None] = mapped_column(Float)
+    close: Mapped[float] = mapped_column(Float, nullable=False)
+    turnover_cr: Mapped[float | None] = mapped_column(Float)
+    pe: Mapped[float | None] = mapped_column(Float)
+    pb: Mapped[float | None] = mapped_column(Float)
+    div_yield: Mapped[float | None] = mapped_column(Float)
