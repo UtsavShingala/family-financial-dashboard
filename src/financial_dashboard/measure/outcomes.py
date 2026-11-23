@@ -20,8 +20,9 @@ log = logging.getLogger(__name__)
 HORIZONS = {"1d": 0, "5d": 4, "20d": 19}  # sessions after the reaction day
 
 
-def compute(lookback_days: int = 45) -> dict:
-    """Fill or complete outcomes for events whose 20-day window is still open."""
+def compute(lookback_days: int = 45, limit: int = 20000) -> dict:
+    """Fill or complete outcomes for events whose 20-day window is still open. The history fill
+    passes a long lookback and a high limit, to measure every older filing once."""
     now = datetime.now(UTC)
     with session() as s:
         calc = MoveCalculator(s)
@@ -36,7 +37,7 @@ def compute(lookback_days: int = 45) -> dict:
             .join(Instrument, Instrument.isin == Announcement.isin)
             .where(Announcement.event_type.is_not(None), Instrument.nse_symbol.is_not(None))
             .order_by(Announcement.filed_at.desc())
-            .limit(20000)
+            .limit(limit)
         )
         rows = []
         for a, symbol in s.execute(q):

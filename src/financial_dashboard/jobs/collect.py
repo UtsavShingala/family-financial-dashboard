@@ -321,6 +321,7 @@ def collect_results(sleep=time.sleep, symbols: list[str] | None = None) -> dict:
                 first = False
                 filings = results.parse_list(results.fetch_list(sym, c))
                 asked += 1
+                announced = results.first_announced(filings)
                 for basis in ("consolidated", "standalone"):
                     recent = [f for f in filings if f["basis"] == basis][:4]
                     if len(recent) == 4:
@@ -355,11 +356,14 @@ def collect_results(sleep=time.sleep, symbols: list[str] | None = None) -> dict:
                                     "profit_cr": q["profit_cr"],
                                     "revenue_cr": q["revenue_cr"],
                                     "xbrl_url": f["xbrl"][:300],
+                                    "announced_at": announced.get(f["period_end"]),
                                 }
                             ],
                             ["isin", "period_end", "basis"],
                         )
                     stored += 1
+                with session() as s:
+                    store_announced(s, isin, announced)
                 with session() as s:
                     quarters = [
                         {
@@ -557,9 +561,27 @@ def collect_symbol_changes() -> dict:
     return {"renames": len(rows), "upserted": n}
 
 
+def store_announced(s, isin: str, announced: dict[date, datetime]) -> int:
+    """Set the first-announced time on stored quarters that lack it."""
+    n = 0
+    for end, when in announced.items():
+        n += s.execute(
+            update(QuarterResult)
+            .where(
+                QuarterResult.isin == isin,
+                QuarterResult.period_end == end,
+                QuarterResult.announced_at.is_(None),
+            )
+            .values(announced_at=when)
+        ).rowcount
+    return n
+
+
 def collect_corporate_actions(day: date | None = None) -> dict:
-    day = day or today_ist()
-    rows = events.fetch_corporate_actions(day)
+    return {"upserted": store_corporate_actions(events.fetch_corporate_actions(day or today_ist()))}
+
+
+def store_corporate_actions(rows: list[dict]) -> int:
     recs = [
         {
             "symbol": r["symbol"],
@@ -574,25 +596,25 @@ def collect_corporate_actions(day: date | None = None) -> dict:
         for r in rows
     ]
     with session() as s:
-        n = upsert(s, CorporateAction, recs, ["symbol", "ex_date", "subject"])
-    return {"upserted": n}
+        return upsert(s, CorporateAction, recs, ["symbol", "ex_date", "subject"])
 
 
 def collect_deals(day: date | None = None) -> dict:
-    day = day or today_ist()
-    rows = events.fetch_deals(day)
+    return {"upserted": store_deals(events.fetch_deals(day or today_ist()))}
+
+
+def store_deals(rows: list[dict]) -> int:
     recs = [
         dict(r, date=date.fromisoformat(r["date"]), client_name=r["client_name"][:200])
         for r in rows
     ]
     with session() as s:
-        n = upsert(
+        return upsert(
             s,
             BulkBlockDeal,
             recs,
             ["deal_type", "date", "symbol", "client_name", "buy_sell", "qty", "price"],
         )
-    return {"upserted": n}
 
 
 def collect_amfi(day: date | None = None) -> dict:

@@ -283,6 +283,9 @@ class QuarterResult(Base, IngestedMixin):
     profit_cr: Mapped[float | None] = mapped_column(Float)
     revenue_cr: Mapped[float | None] = mapped_column(Float)
     xbrl_url: Mapped[str | None] = mapped_column(String(300))
+    # when the results first reached the exchange (earliest filing of the quarter, either basis):
+    # the day the price could first react to them
+    announced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class ReplayRun(Base):

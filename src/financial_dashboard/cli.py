@@ -217,6 +217,28 @@ def backfill_prices(
     typer.echo(run_job("backfill_prices", partial(run, since=start), days_back, max_days, pause))
 
 
+@app.command("fill-history")
+def fill_history(
+    step: str = typer.Argument(
+        ..., help="corporate_actions | deals | announcements | results (run one at a time)"
+    ),
+    symbols: str = typer.Option(None, help="results only: comma-separated symbols, for a trial"),
+) -> None:
+    """One-off history for the events module, 20-25 s between NSE requests. Safe to stop and
+    run again: finished months, days and companies are skipped."""
+    from functools import partial
+
+    from financial_dashboard.jobs.history import STEPS
+    from financial_dashboard.jobs.runner import run_job
+
+    if step not in STEPS:
+        raise typer.BadParameter(f"choose one of {', '.join(STEPS)}")
+    fn = STEPS[step]
+    if symbols and step == "results":
+        fn = partial(fn, symbols=symbols.split(","))
+    typer.echo(run_job(f"fill_{step}", fn))
+
+
 @app.command()
 def replay() -> None:
     """Test the price warnings on history (about a minute). On demand, not scheduled."""

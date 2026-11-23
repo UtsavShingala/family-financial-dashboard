@@ -88,9 +88,14 @@ def process_day(
     reextract: bool = False,
     source: str = "BSE",
     rows: list[dict] | None = None,
+    pdfs: bool = True,
+    bars: bool = True,
 ) -> dict:
     """Persist one exchange's rows for the day, then extract and score every new event filing
-    of that day, whichever exchange it came from. `rows` skips the fetch when already in hand."""
+    of that day, whichever exchange it came from. `rows` skips the fetch when already in hand.
+
+    `pdfs=False` reads headlines only and `bars=False` skips intraday bars. The history fill uses
+    both: old order sizes were left unread by choice, and intraday bars only go back 60 days."""
     expected: int | None = None
     if rows is not None:
         pass
@@ -149,7 +154,7 @@ def process_day(
                 i = inst.get(a.isin) if a.isin else None
                 if event_config(a.event_type).extract:
                     body = ""
-                    if a.attachment and pdf_failures < PDF_GIVE_UP_AFTER:
+                    if pdfs and a.attachment and pdf_failures < PDF_GIVE_UP_AFTER:
                         if pdfs_asked:
                             sleep(PDF_PAUSE_S)
                         pdfs_asked += 1
@@ -228,7 +233,8 @@ def process_day(
                     }
                 )
                 if (
-                    i
+                    bars
+                    and i
                     and i.nse_symbol
                     and not i.is_sme
                     and a.id not in existing
@@ -238,7 +244,7 @@ def process_day(
         upsert(s, AnnouncementExtract, extracts, ["announcement_id"])
         upsert(s, AnnouncementScore, scores, ["announcement_id"])
 
-    bars = collect.collect_bars(symbols) if symbols else {"symbols": 0, "bars": 0}
+    got = collect.collect_bars(symbols) if symbols else {"symbols": 0, "bars": 0}
     out = {
         "day": day.isoformat(),
         "filings": len(rows),
@@ -249,7 +255,7 @@ def process_day(
         "with_value": sum(1 for e in extracts if e["value_cr"] is not None),
         "llm_calls": sum(e["llm_calls"] or 0 for e in extracts),
         "llm_pending": sum(1 for e in extracts if e["needs_llm"]),
-        "bars": bars["bars"],
+        "bars": got["bars"],
         "pdfs": pdfs_asked,
         "bse_rowcnt": expected,
         "complete": expected is None or len(rows) >= expected,

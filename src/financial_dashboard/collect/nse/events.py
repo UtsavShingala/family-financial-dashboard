@@ -1,5 +1,7 @@
 """NSE corporate events: board meetings, corporate actions, bulk/block deals. Daily JSON pulls."""
 
+import csv
+import io
 import logging
 from datetime import date, datetime, timedelta
 
@@ -60,24 +62,8 @@ def fetch_board_meetings(
     ]
 
 
-def fetch_corporate_actions(
-    day: date, lookback_days: int = 30, horizon_days: int = 60, client: NseClient | None = None
-) -> list[dict]:
-    own = client is None
-    client = client or NseClient()
-    try:
-        payload = client.get_json(
-            "corporate_actions",
-            {
-                "index": "equities",
-                "from_date": (day - timedelta(days=lookback_days)).strftime(_D),
-                "to_date": (day + timedelta(days=horizon_days)).strftime(_D),
-            },
-        )
-    finally:
-        if own:
-            client.close()
-    save_raw(_raw("corporate_actions", day), payload)
+def parse_corporate_actions(payload: list | None) -> list[dict]:
+    """NSE corporate-action rows as stored. Pure."""
     out = []
     for r in payload or []:
         ex = _parse_dmy(r.get("exDate"))
@@ -98,55 +84,89 @@ def fetch_corporate_actions(
     return out
 
 
-def fetch_deals(day: date, lookback_days: int = 7, client: NseClient | None = None) -> list[dict]:
-    """Bulk and block deals. Tries the newer route, then the legacy one."""
+def fetch_corporate_actions_range(start: date, end: date, client: NseClient) -> list[dict]:
+    """Every action with an ex-date from `start` to `end`, in one request (a month is a few
+    hundred rows at most; no cap was seen)."""
+    payload = client.get_json(
+        "corporate_actions",
+        {"index": "equities", "from_date": start.strftime(_D), "to_date": end.strftime(_D)},
+    )
+    return parse_corporate_actions(payload)
+
+
+def fetch_corporate_actions(
+    day: date, lookback_days: int = 30, horizon_days: int = 60, client: NseClient | None = None
+) -> list[dict]:
     own = client is None
     client = client or NseClient()
-    frm, to = (day - timedelta(days=lookback_days)).strftime(_D), day.strftime(_D)
-    out: list[dict] = []
     try:
-        for deal_type, opt in (("BULK", "bulk_deals"), ("BLOCK", "block_deals")):
-            payload = None
-            try:
-                payload = client.get_json("bulk_block", {"optionType": opt, "from": frm, "to": to})
-            except Exception as exc:  # route may have moved again; try legacy for bulk only
-                log.warning("bulk_block route failed (%s): %s", opt, exc)
-                if deal_type == "BULK":
-                    try:
-                        payload = client.get_json("bulk_block_legacy", {"from": frm, "to": to})
-                    except Exception as exc2:
-                        log.warning("legacy bulk route failed: %s", exc2)
-            if payload is None:
-                continue
-            save_raw(_raw(f"deals_{opt}", day), payload)
-            rows = payload.get("data") if isinstance(payload, dict) else payload
-            for r in rows or []:
-                sym = r.get("BD_SYMBOL") or r.get("symbol")
-                if not sym:
-                    continue
-                out.append(
-                    {
-                        "deal_type": deal_type,
-                        "date": (
-                            _parse_dmy(r.get("BD_DT_DATE") or r.get("date")) or day
-                        ).isoformat(),
-                        "symbol": sym,
-                        "client_name": (
-                            r.get("BD_CLIENT_NAME") or r.get("clientName") or ""
-                        ).strip(),
-                        "buy_sell": (r.get("BD_BUY_SELL") or r.get("buySell") or "")
-                        .strip()
-                        .upper()[:4],
-                        "qty": float(
-                            str(r.get("BD_QTY_TRD") or r.get("quantity") or 0).replace(",", "") or 0
-                        ),
-                        "price": float(
-                            str(r.get("BD_TP_WATP") or r.get("price") or 0).replace(",", "") or 0
-                        ),
-                        "remarks": r.get("BD_REMARKS") or "",
-                    }
-                )
+        payload = client.get_json(
+            "corporate_actions",
+            {
+                "index": "equities",
+                "from_date": (day - timedelta(days=lookback_days)).strftime(_D),
+                "to_date": (day + timedelta(days=horizon_days)).strftime(_D),
+            },
+        )
     finally:
         if own:
             client.close()
+    save_raw(_raw("corporate_actions", day), payload)
+    return parse_corporate_actions(payload)
+
+
+DEAL_TYPES = (("BULK", "bulk_deals"), ("BLOCK", "block_deals"))
+
+
+def _num(text: str | None) -> float:
+    try:
+        return float(str(text or 0).replace(",", "").strip() or 0)
+    except ValueError:
+        return 0.0
+
+
+def parse_deals_csv(text: str, deal_type: str) -> list[dict]:
+    """NSE's bulk/block deal CSV as stored rows. Pure. Columns carry trailing spaces in their
+    names and Indian digit grouping in quantities ("7,72,182")."""
+    out = []
+    for r in csv.DictReader(io.StringIO(text)):
+        r = {(k or "").strip(): (v or "").strip() for k, v in r.items()}
+        sym, day = r.get("Symbol"), _parse_dmy((r.get("Date") or "").title())
+        if not sym or not day:
+            continue
+        out.append(
+            {
+                "deal_type": deal_type,
+                "date": day.isoformat(),
+                "symbol": sym,
+                "client_name": r.get("Client Name", ""),
+                "buy_sell": r.get("Buy / Sell", "").upper()[:4],
+                "qty": _num(r.get("Quantity Traded")),
+                "price": _num(r.get("Trade Price / Wght. Avg. Price")),
+                "remarks": r.get("Remarks", ""),
+            }
+        )
     return out
+
+
+def fetch_deals_range(start: date, end: date, client: NseClient) -> list[dict]:
+    """Bulk and block deals from `start` to `end`: two CSV requests. The JSON form of this
+    route stops at 70 rows (found 23 Nov 2026: a busy day alone has more), the CSV does not."""
+    out: list[dict] = []
+    for deal_type, opt in DEAL_TYPES:
+        text = client.get_csv(
+            "bulk_block", {"optionType": opt, "from": start.strftime(_D), "to": end.strftime(_D)}
+        )
+        out += parse_deals_csv(text, deal_type)
+    return out
+
+
+def fetch_deals(day: date, lookback_days: int = 7, client: NseClient | None = None) -> list[dict]:
+    """Bulk and block deals of the last `lookback_days`."""
+    own = client is None
+    client = client or NseClient()
+    try:
+        return fetch_deals_range(day - timedelta(days=lookback_days), day, client)
+    finally:
+        if own:
+            client.close()

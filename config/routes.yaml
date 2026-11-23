@@ -12,14 +12,14 @@ nse:
   shareholding: /api/corporate-share-holdings-master   # promoter vs public, by quarter
   holidays: /api/holiday-master
   preopen: /api/market-data-pre-open
-  bulk_block: /api/historicalOR/bulk-block-short-deals   # newer route; fallback below
-  bulk_block_legacy: /api/historical/bulk-deals
+  bulk_block: /api/historicalOR/bulk-block-short-deals   # read as CSV: the JSON stops at 70 rows
   ipo_current: /api/ipo-current-issue
   ipo_upcoming: /api/all-upcoming-issues
   ipo_detail: /api/ipo-detail
   # quarterly results: the old corporates-financial-results list stops in Jan 2025, when SEBI
   # moved companies to "Integrated Filing"; this route is current and also lists governance filings
   financial_results: /api/integrated-filing-results
+  financial_results_old: /api/corporates-financial-results   # period=Quarterly; up to Jan 2025
   option_expiries: /api/option-chain-contract-info   # expiry dates for one stock
   option_chain: /api/option-chain-v3                 # type=Equity, symbol, expiry
 archives:

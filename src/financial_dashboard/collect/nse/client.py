@@ -36,12 +36,21 @@ class NseClient:
 
     def get_json(self, key: str, params: dict[str, Any] | None = None) -> Any:
         """GET /api/<route key>. On 401/403 or a non-JSON body, warm up once and retry."""
+        return self._get(key, params, "json").json()
+
+    def get_csv(self, key: str, params: dict[str, Any] | None = None) -> str:
+        """The same route's CSV download (`csv=true`). Unlike the JSON answer, which some routes
+        cut at 70 rows, the CSV holds the whole range."""
+        resp = self._get(key, dict(params or {}, csv="true"), "csv")
+        return resp.content.decode("utf-8-sig", errors="replace")
+
+    def _get(self, key: str, params: dict[str, Any] | None, kind: str) -> httpx.Response:
         url = self.base + route("nse", key)
         if not self._warm:
             self.warm()
         for attempt in (1, 2):
             resp = self._c.get(url, params=params)
-            if resp.status_code in (401, 403) or "json" not in resp.headers.get("content-type", ""):
+            if resp.status_code in (401, 403) or kind not in resp.headers.get("content-type", ""):
                 if attempt == 1:
                     log.info("%s -> %s, re-warming", key, resp.status_code)
                     self.warm()
@@ -52,7 +61,7 @@ class NseClient:
                     response=resp,
                 )
             resp.raise_for_status()
-            return resp.json()
+            return resp
         raise RuntimeError("unreachable")
 
     def get_bytes(self, url: str) -> bytes | None:

@@ -11,6 +11,7 @@ import re
 from datetime import date, datetime
 
 from financial_dashboard.collect.nse.client import NseClient
+from financial_dashboard.core.time import IST
 
 CRORE = 1e7
 
@@ -21,6 +22,31 @@ def fetch_list(symbol: str, client: NseClient) -> list[dict]:
     payload = client.get_json("financial_results", {"index": "equities", "symbol": symbol})
     rows = payload.get("data") if isinstance(payload, dict) else payload
     return rows if isinstance(rows, list) else []
+
+
+def fetch_old_list(symbol: str, client: NseClient) -> list[dict]:
+    """The company's quarterly results before Integrated Filing, newest first: every quarter
+    back to about 2005, each with its broadcast time and, from 2019, an XBRL link."""
+    payload = client.get_json(
+        "financial_results_old", {"index": "equities", "symbol": symbol, "period": "Quarterly"}
+    )
+    rows = payload.get("data") if isinstance(payload, dict) else payload
+    return rows if isinstance(rows, list) else []
+
+
+_WHEN_FORMATS = ("%d-%b-%Y %H:%M:%S", "%d-%b-%Y %H:%M", "%d-%m-%Y %H:%M:%S", "%Y-%m-%d %H:%M:%S")
+
+
+def _when(text: str | None) -> datetime | None:
+    """A broadcast time in IST ("09-Jan-2025 21:39:43"), or None when absent or unreadable."""
+    t = (text or "").strip().title()
+    for fmt in _WHEN_FORMATS:
+        for cut in (len(t), 20, 19, 17, 16):  # some answers carry a trailing fraction or zone
+            try:
+                return datetime.strptime(t[:cut].strip(), fmt).replace(tzinfo=IST)
+            except ValueError:
+                continue
+    return None
 
 
 def _day(text: str | None) -> date | None:
@@ -51,16 +77,77 @@ def parse_list(rows: list[dict]) -> list[dict]:
                 else "standalone",
                 "xbrl": xbrl,
                 "filed": (r.get("broadcast_Date") or "")[:20],
+                "announced": _when(r.get("broadcast_Date")),
             }
         )
     # a revised filing for the same quarter and basis replaces the first: keep the newest one
-    out.sort(key=lambda x: (x["period_end"], x["filed"]), reverse=True)
+    out.sort(key=lambda x: (x["period_end"], _stamp(x)), reverse=True)
     seen, unique = set(), []
     for x in out:
         if (x["period_end"], x["basis"]) not in seen:
             seen.add((x["period_end"], x["basis"]))
             unique.append(x)
     return unique
+
+
+def parse_old_list(rows: list[dict]) -> list[dict]:
+    """The old list's quarterly filings in parse_list's shape. Pure. Every quarter is kept, with
+    or without an XBRL link (before 2019 there is none), since its date alone is worth having."""
+    out = []
+    for r in rows:
+        if (r.get("cumulative") or "").lower() != "non-cumulative":
+            continue
+        end = _day(r.get("toDate"))
+        if not end:
+            continue
+        xbrl = (r.get("xbrl") or "").strip()
+        announced = _when(r.get("broadCastDate")) or _when(r.get("filingDate"))
+        out.append(
+            {
+                "period_end": end,
+                "basis": "consolidated"
+                if (r.get("consolidated") or "").lower().startswith("consolidated")
+                else "standalone",
+                "xbrl": xbrl if xbrl.lower().endswith(".xml") else "",
+                "filed": announced.isoformat() if announced else "",
+                "announced": announced,
+            }
+        )
+    out.sort(key=lambda x: (x["period_end"], _stamp(x)), reverse=True)
+    return out
+
+
+def _stamp(f: dict) -> float:
+    """Sort key for a filing's time: NSE's "09-Jan-2025" text does not sort as a date."""
+    return f["announced"].timestamp() if f.get("announced") else 0.0
+
+
+def first_announced(filings: list[dict]) -> dict[date, datetime]:
+    """When each quarter's results first reached the exchange: the earliest filing of that
+    quarter on either basis, revisions included. TCS filed its March 2020 standalone results on
+    16 Apr 2020 and the consolidated ones on 30 Apr; the market reacted on the 16th. Pure."""
+    out: dict[date, datetime] = {}
+    for f in filings:
+        when = f.get("announced")
+        if when is None:
+            continue
+        end = f["period_end"]
+        if end not in out or when < out[end]:
+            out[end] = when
+    return out
+
+
+def latest_per_quarter(filings: list[dict]) -> list[dict]:
+    """One filing per (quarter, basis) with an XBRL link, the most recent (a revision replaces
+    the first), newest quarter first. Pure."""
+    best: dict[tuple[date, str], dict] = {}
+    for f in filings:
+        if not f.get("xbrl"):
+            continue
+        k = (f["period_end"], f["basis"])
+        if k not in best or _stamp(f) > _stamp(best[k]):
+            best[k] = f
+    return sorted(best.values(), key=lambda f: f["period_end"], reverse=True)
 
 
 _FACT = re.compile(
