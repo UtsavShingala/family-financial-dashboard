@@ -72,6 +72,12 @@ function Start-Hidden([string]$cmd) {
 $sched = Get-CimInstance Win32_Process -Filter "Name='python.exe'" |
   Where-Object { $_.CommandLine -like "*financial-dashboard.exe*scheduler*" }
 if (-not $sched) { Start-Hidden $cmds[0]; Write-Output "started: scheduler" } else { Write-Output "already running: scheduler" }
-Start-Hidden $cmds[1]; Write-Output "watchdog started: API (starts it if port 8210 is free)"
-Start-Hidden $cmds[2]; Write-Output "watchdog started: website (starts it if port 3210 is free)"
+# a second watchdog would sit idle next to the first, so start one only where none is running
+foreach ($w in @(@{ cmd = $cmds[1]; name = "API (port 8210)" }, @{ cmd = $cmds[2]; name = "website (port 3210)" })) {
+  $leaf = Split-Path $w.cmd -Leaf
+  $running = Get-CimInstance Win32_Process -Filter "Name='cmd.exe'" |
+    Where-Object { $_.CommandLine -like "*$leaf*" }
+  if (-not $running) { Start-Hidden $w.cmd; Write-Output "watchdog started: $($w.name)" }
+  else { Write-Output "already running: watchdog for $($w.name)" }
+}
 Write-Output "startup launcher: $vbs"
