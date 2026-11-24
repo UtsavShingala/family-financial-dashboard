@@ -220,6 +220,9 @@ def stock_page(symbol: str, filings_limit: int = 60) -> dict | None:
         from financial_dashboard.read.portfolio import series_for
 
         volatility = garch.as_dict(garch.from_prices(np.array(series_for(s, i).values)))
+        from financial_dashboard.read.ahead import results_history
+
+        results_days = results_history(s, i) if i.nse_symbol else None
         em = s.scalar(
             select(ExpectedMoveRecord)
             .where(
@@ -323,6 +326,7 @@ def stock_page(symbol: str, filings_limit: int = 60) -> dict | None:
             "price": price_stats(bars[-STATS_SESSIONS:]),
             "volatility": volatility,
             "expected_move": expected,
+            "results_days": results_days,
             "bars": bars,
             "filings": filings,
             "other_filings": [

@@ -8,6 +8,7 @@ from financial_dashboard.api.auth import require_user
 from financial_dashboard.classify.stage1 import event_types
 from financial_dashboard.core.time import today_ist
 from financial_dashboard.read import (
+    ahead,
     brief,
     calendar,
     events,
@@ -156,6 +157,18 @@ def results(
 ) -> dict:
     isins, symbols = _scope(index, mine)
     return calendar.upcoming(days=days, results_only=results_only, isins=isins, symbols=symbols)
+
+
+@router.get("/ahead")
+def coming_up(days: int = Query(60, ge=7, le=120), mine: bool = True) -> dict:
+    """Results and ex-dates ahead, each with how this stock moved on the same event before."""
+    return ahead.ahead(days=days, mine=mine)
+
+
+@router.get("/event-types")
+def event_type_rates() -> dict:
+    """How prices took each kind of filing since Jan 2026: the base rates."""
+    return ahead.event_types()
 
 
 @router.get("/search")

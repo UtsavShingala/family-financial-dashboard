@@ -210,11 +210,23 @@ def check_isin_coverage(with_isin: int, total: int) -> Finding:
     return Finding("isin_coverage", OK, title, detail + " The rest are mostly REITs and InvITs.")
 
 
+def bse_refusal(message: str | None) -> bool:
+    """A run that failed only because BSE refuses this machine (see jobs/bse_gate.py). Pure."""
+    m = message or ""
+    return "BSE answered nothing" in m or ("bseindia.com" in m and "403" in m)
+
+
 def check_jobs(latest: list[dict], now: datetime) -> Finding:
     """`latest` = newest run per job: {job, ok, finished_at, started_at, message}."""
     title = "Collectors are running"
-    # the doctor's own last verdict is left out, or one failure would keep it failing for ever
-    failed = [r for r in latest if r["ok"] is False and r["job"] != "doctor"]
+    # the doctor's own last verdict is left out, or one failure would keep it failing for ever;
+    # so is a BSE refusal, which the BSE cool-down counts as a skip (a monthly job that last ran
+    # before the cool-down existed would otherwise keep the banner red for weeks)
+    failed = [
+        r
+        for r in latest
+        if r["ok"] is False and r["job"] != "doctor" and not bse_refusal(r["message"])
+    ]
     # filings arrive from NSE (main) and BSE (complement): the newer of the two sweeps counts
     sweeps = [
         r.get("finished_at") or r.get("started_at")

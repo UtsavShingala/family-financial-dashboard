@@ -9,6 +9,7 @@ import { FiguresPanel } from "@/components/FiguresPanel";
 import { PriceChartPanel } from "@/components/PriceChart";
 import { VolatilityNote } from "@/components/VolatilityNote";
 import { ExpectedMoveNote } from "@/components/ExpectedMoveNote";
+import { ResultsDaysPanel } from "@/components/ResultsDays";
 import { CardSkeletons, Empty, ErrorNote, Honesty } from "@/components/States";
 import { Card, Chip, SectionTitle, StatTile } from "@/components/ui";
 import { useApi } from "@/components/useApi";
@@ -147,6 +148,17 @@ export default function StockPageView({ params }: { params: Promise<{ symbol: st
           </Card>
           {data.volatility && <VolatilityNote v={data.volatility} symbol={data.instrument.symbol ?? ""} />}
           {data.expected_move && <ExpectedMoveNote m={data.expected_move} />}
+        </section>
+      )}
+
+      {data.results_days && data.results_days.reactions.length > 0 && (
+        <section className="space-y-4">
+          <SectionTitle aside={<span className="t-meta">{data.results_days.reactions.length} on record</span>}>
+            How it moves on results days
+          </SectionTitle>
+          <Card className="p-5 sm:p-6">
+            <ResultsDaysPanel summary={data.results_days.summary} reactions={data.results_days.reactions} />
+          </Card>
         </section>
       )}
 

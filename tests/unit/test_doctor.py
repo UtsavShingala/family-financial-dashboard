@@ -80,6 +80,14 @@ def test_a_failed_collector_fails_and_names_itself():
     assert f.status == FAIL and "eod" in f.detail and "HTTP 403" in f.detail
 
 
+def test_a_bse_refusal_is_not_a_failed_collector():
+    refused = "RuntimeError: BSE answered nothing for the first 5 companies; it is probably ref"
+    f = check_jobs([run("nse_sweep"), run("fundamentals_wide", ok=False, message=refused)], NOW)
+    assert f.status != FAIL
+    nse_403 = "HTTPStatusError: 403 for https://www.nseindia.in/api/x"
+    assert check_jobs([run("nse_sweep"), run("eod", ok=False, message=nse_403)], NOW).status == FAIL
+
+
 def test_a_quiet_scheduler_warns_with_the_age_of_the_last_sweep():
     f = check_jobs([run("bse_sweep", minutes_ago=30 * 60)], NOW)
     assert f.status == WARN and "30.0 hours" in f.detail

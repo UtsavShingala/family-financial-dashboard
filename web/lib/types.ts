@@ -119,6 +119,7 @@ export interface StockPage {
   } | null;
   volatility?: Volatility | null;
   expected_move?: ExpectedMove | null;
+  results_days?: ResultsDays | null;
   bars: Bar[];
   filings: FilingEvent[];
   other_filings: {
@@ -739,4 +740,99 @@ export interface ExpectedMove {
   move_pct: number;
   move_rs: number;
   event_move_pct: number | null;
+}
+
+/** One past results day: the move on the reaction day against the Nifty fund. */
+export interface Reaction {
+  announced: string;
+  day: string;
+  stock_pct: number;
+  market_pct: number;
+  excess_pct: number;
+  normal_pct: number | null;
+  z: number | null; // the excess move in this stock's normal days
+  before_pct: number | null;
+  after_pct: number | null;
+}
+
+export interface ReactionSummary {
+  n: number;
+  up: number;
+  typical_pct: number;
+  low_pct: number | null;
+  high_pct: number | null;
+  times_normal: number | null;
+  before_pct: number | null;
+  after_pct: number | null;
+  normal_now_pct: number | null;
+  range: { low_pct: number; high_pct: number; scaled: boolean } | null;
+}
+
+export interface ResultsDays {
+  summary: ReactionSummary | null;
+  reactions: Reaction[];
+}
+
+export interface AheadResult {
+  kind: "results";
+  date: string;
+  days_away: number;
+  estimated: { quarter_end: string; date: string; earliest: string; latest: string; years: number } | null;
+  symbol: string;
+  name: string;
+  industry: string | null;
+  held: boolean;
+  value_rs: number | null;
+  at_stake_rs: number | null;
+  range_rs: [number, number] | null;
+  summary: ReactionSummary | null;
+  recent: Reaction[];
+  expected_move: { move_pct: number; event_move_pct: number | null; expiry: string } | null;
+  peers: { symbol: string; name: string; filed_on: string; excess_pct: number }[];
+}
+
+export interface AheadAction {
+  kind: "dividend" | "bonus" | "split" | "rights" | "buyback" | "other";
+  date: string;
+  days_away: number;
+  last_day_to_buy: string;
+  symbol: string;
+  name: string;
+  subject: string;
+  held: boolean;
+  amount: number | null;
+  yield_pct: number | null;
+  you_receive_rs: number | null;
+  history: {
+    n: number;
+    median_yield_pct: number;
+    median_kept_pct: number;
+    past: { ex_date: string; amount: number; yield_pct: number; excess_pct: number; kept_pct: number }[];
+  } | null;
+}
+
+export interface AheadResponse {
+  from: string;
+  to: string;
+  mine: boolean;
+  results: AheadResult[];
+  actions: AheadAction[];
+  method: { window: string; range: string; min_events: number };
+}
+
+export interface EventTypeRate {
+  event_type: string;
+  n: number;
+  typical_pct: number;
+  median_pct: number;
+  up_share: number;
+  low_pct: number;
+  high_pct: number;
+  after_5d_pct: number | null;
+}
+
+export interface EventTypesResponse {
+  since: string;
+  min_mcap_cr: number;
+  types: EventTypeRate[];
 }

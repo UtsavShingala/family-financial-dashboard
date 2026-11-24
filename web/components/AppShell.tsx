@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { Activity, Briefcase, Calendar, FileText, HomeIcon, LogOut, Logo, Newspaper, PanelLeft, Search, Shield, TrendingUp } from "@/components/Icons";
+import { Activity, Briefcase, Calendar, Clock, FileText, HomeIcon, LogOut, Logo, Newspaper, PanelLeft, Search, Shield, TrendingUp } from "@/components/Icons";
 import { StatusBanner, StatusFooter, statusWords, useStatus } from "@/components/SiteStatus";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { api } from "@/lib/api";
@@ -48,6 +48,7 @@ const GROUPS: { title: string; items: Item[] }[] = [
     title: "Yours",
     items: [
       { href: "/portfolio", label: "Portfolio", short: "Portfolio", Icon: Briefcase, tab: true },
+      { href: "/ahead", label: "Coming up", short: "Ahead", Icon: Clock },
       // sidebar only, like Movers: the phone tab bar keeps five
       { href: "/risk", label: "Risk", short: "Risk", Icon: Shield },
       { href: "/track-record", label: "Track record", short: "Record", Icon: Activity },
