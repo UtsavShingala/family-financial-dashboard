@@ -78,7 +78,7 @@ export default function BriefPage() {
               <StatTile label="Nifty fund" value={pct(p.bench_week_pct, 2)} tone={toneOf(p.bench_week_pct)} hint="the same five sessions" />
             </div>
             <div className="p-5 sm:px-6">
-              <StatTile label="Worth now" value={rupees(p.value)} hint={`${data.filings_total} filings from your companies`} />
+              <StatTile label="Worth now" value={rupees(p.value)} hint="at the last closing price" />
             </div>
             <div className="p-5 sm:px-6">
               <StatTile

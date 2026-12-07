@@ -28,7 +28,7 @@ export function MoodBadge({ mood, href }: { mood: MarketMood; href?: string }) {
         Market mood: {WORD[mood.label]}
       </span>
       <span className="text-ink-2">
-        · {line} ({mood.swing_pct}% a year) ·{" "}
+        · {line} · at this pace, about ±{mood.swing_pct}% over a year ·{" "}
         {mood.below_high_pct > -0.5 ? "the Nifty fund is near its high" : `the Nifty fund is ${pct(mood.below_high_pct)} from its high`}
       </span>
     </span>

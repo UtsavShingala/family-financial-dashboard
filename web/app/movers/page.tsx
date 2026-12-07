@@ -7,7 +7,7 @@ import { ALL_INDEX, IndexPicker, useIndexes } from "@/components/IndexPicker";
 import { CardSkeletons, ErrorNote } from "@/components/States";
 import { Card, PageHeader, SectionTitle, segmentBtn, segmentWrap } from "@/components/ui";
 import { useApi } from "@/components/useApi";
-import { longDate, pct } from "@/lib/format";
+import { crore, longDate, pct } from "@/lib/format";
 import type { Mover, MoversResponse } from "@/lib/types";
 
 // Movers answers "what is the market doing, and why?". The leaderboard is only useful with the
@@ -38,7 +38,7 @@ function MoverRow({ m, rank }: { m: Mover; rank: number }) {
         </div>
         <div className="t-meta truncate">
           {m.name}
-          {m.industry ? ` · ${m.industry}` : ""} · ₹{m.turnover_cr.toFixed(1)} cr traded a day
+          {m.industry ? ` · ${m.industry}` : ""} · {crore(m.turnover_cr)} traded a day
         </div>
         {m.news && <p className="mt-0.5 text-[0.8125rem] leading-snug text-ink-2">{m.news.news.line}</p>}
       </div>

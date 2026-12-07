@@ -5,7 +5,8 @@ the next one that also matches is mentioned beside it. No score, no model, no pr
 same facts always give the same label, and the label always comes with the facts behind it.
 Fixed rules are also what makes it possible to test them against history later.
 
-"Review" means look at it and decide. Nothing here says buy or sell.
+"Review" means look at it and decide. Nothing here says buy or sell. The labels a reader sees
+are counts, not verdicts: a review reads "Warnings in 2 areas", a hold "No warnings" or "1 warning".
 """
 
 from dataclasses import dataclass, field
@@ -68,6 +69,16 @@ LABELS = {
 }
 
 
+def warnings_label(n: int) -> str:
+    """What a hold shows: how many warnings, never a verdict."""
+    return "No warnings" if n == 0 else f"{n} warning{'s' if n > 1 else ''}"
+
+
+def areas_label(n: int) -> str:
+    """What a review shows: in how many separate areas the warnings agree."""
+    return f"Warnings in {n} areas"
+
+
 @dataclass(frozen=True)
 class Action:
     code: str
@@ -121,7 +132,7 @@ def _matches(obs: list[Observation], weight_pct: float | None, n_positions: int)
         found.append(
             Action(
                 "review",
-                LABELS["review"],
+                areas_label(len(areas)),
                 why + " Look at why you hold it and whether that reason still stands.",
                 [o.text for o in stock_cautions],
             )
@@ -156,10 +167,10 @@ def decide(obs: list[Observation], weight_pct: float | None, n_positions: int) -
                 if len(areas) == 1
                 else "Warning signs that do not yet add up to a case. Keep an eye on it."
             )
-            return Action("hold", LABELS["hold"], why, [o.text for o in cautions])
+            return Action("hold", warnings_label(len(cautions)), why, [o.text for o in cautions])
         good = [o.text for o in obs if o.tone == "good"]
         return Action(
-            "hold", LABELS["hold"], "Nothing here calls for attention right now.", good[:2]
+            "hold", warnings_label(0), "Nothing here calls for attention right now.", good[:2]
         )
     first = found[0]
     also = f"It would also be flagged: {found[1].label.lower()}." if len(found) > 1 else None

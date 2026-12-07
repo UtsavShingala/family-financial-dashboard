@@ -113,7 +113,7 @@ export default function CalendarPage() {
                         <Link href={`/stock/${encodeURIComponent(m.symbol)}`} className="text-base font-bold tracking-tight hover:text-accent-ink">
                           {m.symbol}
                         </Link>
-                        <span className="t-name min-w-0 truncate">{m.name}</span>
+                        {m.name !== m.symbol && <span className="t-name min-w-0 truncate">{m.name}</span>}
                         {m.is_results && <Chip>Results</Chip>}
                         {m.mcap_cr !== null && <span className="t-meta ml-auto font-semibold tabular-nums">{crore(m.mcap_cr)}</span>}
                       </div>
@@ -163,9 +163,11 @@ export default function CalendarPage() {
                             >
                               {c.symbol}
                             </Link>
-                            <span className="t-name min-w-0 truncate" title={c.name}>
-                              {c.name}
-                            </span>
+                            {c.name !== c.symbol && (
+                              <span className="t-name min-w-0 truncate" title={c.name}>
+                                {c.name}
+                              </span>
+                            )}
                           </div>
                           <div className="t-meta">{label}</div>
                         </div>

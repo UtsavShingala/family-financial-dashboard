@@ -26,7 +26,28 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
     }
     throw new ApiError(res.status, detail);
   }
-  return (await res.json()) as T;
+  return JSON.parse(await res.text(), (_key, v) => (typeof v === "string" ? tidy(v) : v)) as T;
+}
+
+// Exchange text arrives as the exchanges wrote it: filing headlines carry HTML character codes
+// ("inter&#8208;alia", "&#8377;500 crore") and BSE company names end in a "-$" marker. The
+// database keeps what was filed; the cleaning happens here, once, for every page.
+const NAMED: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
+
+function fromCode(n: number): string {
+  // private-use code points are symbol-font glyphs (Wingdings bullets) that show as empty boxes
+  const privateUse = (n >= 0xe000 && n <= 0xf8ff) || n >= 0xf0000;
+  return n > 0x10ffff || privateUse ? "" : String.fromCodePoint(n);
+}
+
+export function tidy(s: string): string {
+  if (!s.includes("&") && !s.includes("-$")) return s;
+  return s
+    .replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (whole, code: string) => {
+      if (code[0] === "#") return fromCode(code[1].toLowerCase() === "x" ? parseInt(code.slice(2), 16) : parseInt(code.slice(1), 10));
+      return NAMED[code.toLowerCase()] ?? whole;
+    })
+    .replace(/\s*-\$(?=$|[\s,.;:)])/g, "");
 }
 
 export function qs(params: Record<string, string | number | boolean | null | undefined>): string {

@@ -190,7 +190,7 @@ export default function HomePage() {
                       ))}
                     </ul>
                   ) : (
-                    <Quiet>{data.holds_anything ? "Every holding is a hold right now." : "No holdings yet."}</Quiet>
+                    <Quiet>{data.holds_anything ? "Nothing is flagged right now." : "No holdings yet."}</Quiet>
                   )}
                 </Card>
               </section>

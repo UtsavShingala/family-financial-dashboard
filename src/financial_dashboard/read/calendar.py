@@ -35,6 +35,16 @@ def _priced(e) -> dict | None:
     }
 
 
+def display_name(stored: str | None, filed: str | None, symbol: str) -> str:
+    """The company's name for a calendar row. Pure.
+
+    About 800 NSE-only companies are on record under their symbol alone ("STEELCITY"), which put
+    the symbol on the page twice; the exchange's own row then carries the real name."""
+    if stored and stored.strip().upper() != symbol.upper():
+        return stored
+    return filed or stored or symbol
+
+
 def _round(v: float | None) -> float | None:
     return round(v, 2) if v is not None else None
 
@@ -124,7 +134,7 @@ def upcoming(
                     "meeting_date": m.meeting_date.isoformat(),
                     "days_away": (m.meeting_date - today).days,
                     "symbol": m.symbol,
-                    "name": (i.name if i else m.company) or m.symbol,
+                    "name": display_name(i.name if i else None, m.company, m.symbol),
                     "mcap_cr": i.mcap_cr if i else None,
                     "is_sme": i.is_sme if i else None,
                     "purpose": m.purpose,
@@ -159,7 +169,7 @@ def upcoming(
                     "ex_date": c.ex_date.isoformat(),
                     "days_away": (c.ex_date - today).days,
                     "symbol": c.symbol,
-                    "name": (i.name if i else c.company) or c.symbol,
+                    "name": display_name(i.name if i else None, c.company, c.symbol),
                     "mcap_cr": i.mcap_cr if i else None,
                     "subject": c.subject,
                 }

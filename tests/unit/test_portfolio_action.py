@@ -24,12 +24,13 @@ def test_a_quiet_stock_is_a_hold_and_quotes_its_good_signs():
     assert a.code == "hold"
     assert a.reasons == [GOOD.text]
     assert a.also is None
+    assert a.label == "No warnings"
 
 
 def test_results_due_wins_over_everything_and_mentions_the_next_rule():
     a = decide([RESULTS, *WEAK, caution("loss_making")], weight_pct=10.0, n_positions=7)
     assert a.code == "watch_results"
-    assert a.also == "It would also be flagged: review."
+    assert a.also == "It would also be flagged: warnings in 2 areas."
 
 
 def test_a_heavy_position_is_trim_with_the_line_for_this_many_stocks():
@@ -124,7 +125,7 @@ def test_trim_and_review_together_give_trim_and_say_so():
         [caution("heavy_weight"), *WEAK, caution("loss_making")], weight_pct=33.0, n_positions=7
     )
     assert a.code == "trim"
-    assert a.also == "It would also be flagged: review."
+    assert a.also == "It would also be flagged: warnings in 2 areas."
 
 
 def test_a_hold_with_one_warning_shows_it_instead_of_reading_as_all_clear():
@@ -132,3 +133,4 @@ def test_a_hold_with_one_warning_shows_it_instead_of_reading_as_all_clear():
     assert a.code == "hold"
     assert "One warning sign" in a.why
     assert a.reasons == ["far_from_high text"]
+    assert a.label == "1 warning"

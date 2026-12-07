@@ -59,7 +59,7 @@ const ACTION_RANK: Record<SuggestedAction["code"], number> = {
 /** One short line under the status chip; the full reasoning is in Details. */
 function shortWhy(a: SuggestedAction): string {
   if (a.code === "review") return a.why.split(":")[1]?.split(".")[0]?.trim() ?? "";
-  if (a.code === "hold") return a.why.startsWith("One warning") ? `1 warning: ${a.reasons[0] ?? ""}` : "";
+  if (a.code === "hold") return a.why.startsWith("One warning") ? (a.reasons[0] ?? "") : "";
   return a.reasons[0] ?? "";
 }
 
