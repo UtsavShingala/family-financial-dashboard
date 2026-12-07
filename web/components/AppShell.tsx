@@ -26,36 +26,46 @@ interface Item {
 }
 
 const GROUPS: { title: string; items: Item[] }[] = [
+  { title: "", items: [{ href: "/", label: "Home", short: "Home", Icon: HomeIcon, tab: true }] },
   {
-    title: "Overview",
+    title: "Your money",
     items: [
-      { href: "/", label: "Home", short: "Home", Icon: HomeIcon, tab: true },
+      { href: "/portfolio", label: "Portfolio", short: "Portfolio", Icon: Briefcase, tab: true },
       { href: "/brief", label: "This week", short: "Week", Icon: Calendar },
     ],
   },
   {
-    title: "Research",
+    title: "What is happening",
     items: [
       { href: "/news", label: "News", short: "News", Icon: Newspaper, tab: true },
+      { href: "/filings", label: "Filings", short: "Filings", Icon: FileText, tab: true },
       // sidebar only: the phone tab bar keeps five, and a leaderboard is a desk-time page
       { href: "/movers", label: "Movers", short: "Movers", Icon: TrendingUp },
-      { href: "/filings", label: "Filings", short: "Filings", Icon: FileText, tab: true },
-      { href: "/results", label: "Calendar", short: "Calendar", Icon: Calendar, tab: true },
       { href: "/search", label: "Search", short: "Search", Icon: Search, railOnly: true },
     ],
   },
   {
-    title: "Yours",
+    title: "What is coming",
     items: [
-      { href: "/portfolio", label: "Portfolio", short: "Portfolio", Icon: Briefcase, tab: true },
+      { href: "/results", label: "Calendar", short: "Calendar", Icon: Calendar, tab: true },
       { href: "/ahead", label: "Coming up", short: "Ahead", Icon: Clock },
-      // sidebar only, like Movers: the phone tab bar keeps five
-      { href: "/risk", label: "Risk", short: "Risk", Icon: Shield },
-      { href: "/track-record", label: "Track record", short: "Record", Icon: Activity },
     ],
   },
-  // on phones Status lives in the top bar, so the tab bar keeps five everyday pages
-  { title: "System", items: [{ href: "/status", label: "Status", short: "Status", Icon: Activity }] },
+  {
+    title: "Risk",
+    items: [
+      // sidebar only, like Movers: the phone tab bar keeps five
+      { href: "/risk", label: "Risk", short: "Risk", Icon: Shield },
+    ],
+  },
+  {
+    title: "Trust",
+    items: [
+      { href: "/track-record", label: "Track record", short: "Record", Icon: Activity },
+      // on phones Status lives in the top bar, so the tab bar keeps five everyday pages
+      { href: "/status", label: "Status", short: "Status", Icon: Activity },
+    ],
+  },
 ];
 
 const isActive = (pathname: string, href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
