@@ -28,6 +28,7 @@ class Lot:
     buy_date: date | None = None
     note: str | None = None
     split_adjusted_to: date | None = None  # splits up to here are already in qty and price
+    entered_on: date | None = None  # the day it was typed in: later splits cannot be in qty
 
 
 @dataclass(frozen=True)

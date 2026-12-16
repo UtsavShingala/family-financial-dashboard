@@ -5,8 +5,8 @@ the next one that also matches is mentioned beside it. No score, no model, no pr
 same facts always give the same label, and the label always comes with the facts behind it.
 Fixed rules are also what makes it possible to test them against history later.
 
-"Review" means look at it and decide. Nothing here says buy or sell. The labels a reader sees
-are counts, not verdicts: a review reads "Warnings in 2 areas", a hold "No warnings" or "1 warning".
+Nothing here says buy or sell. The labels a reader sees are facts, not verdicts: a review reads
+"Warnings in 2 areas", a hold "No warnings" or "1 warning", a heavy position "28% of the portfolio".
 """
 
 from dataclasses import dataclass, field
@@ -61,12 +61,14 @@ CATEGORY = {
 }
 
 LABELS = {
-    "watch_results": "Watch for results",
-    "trim": "Consider trimming",
-    "review": "Review",
-    "hard_to_exit": "Hard to exit",
-    "hold": "Hold",
+    "watch_results": "Results due",
+    "hard_to_exit": "Trades thinly",
 }
+
+
+def weight_label(weight_pct: float) -> str:
+    """What a heavy position shows: its size, never what to do about it."""
+    return f"{weight_pct:.0f}% of the portfolio"
 
 
 def warnings_label(n: int) -> str:
@@ -107,7 +109,7 @@ def _matches(obs: list[Observation], weight_pct: float | None, n_positions: int)
             Action(
                 "watch_results",
                 LABELS["watch_results"],
-                "Results can change the picture in a day, so decide after them, not before.",
+                "Results are due soon, and results days are when prices move most.",
                 [by_code["results_soon"].text],
             )
         )
@@ -117,9 +119,9 @@ def _matches(obs: list[Observation], weight_pct: float | None, n_positions: int)
         found.append(
             Action(
                 "trim",
-                LABELS["trim"],
-                f"It is {weight_pct:.0f}% of the portfolio, above the {limit:.0f}% line for "
-                f"{n_positions} stocks. This is about how much rides on one company, "
+                weight_label(weight_pct),
+                f"It is {weight_pct:.0f}% of the portfolio; the line for {n_positions} stocks is "
+                f"{limit:.0f}%. This is about how much rides on one company, "
                 "not about the company being bad.",
                 [o.text for o in cautions if o.code in WEIGHT_CODES],
             )
@@ -144,7 +146,8 @@ def _matches(obs: list[Observation], weight_pct: float | None, n_positions: int)
             Action(
                 "hard_to_exit",
                 LABELS["hard_to_exit"],
-                "It has a warning sign and may be hard to sell quickly, so do not leave it late.",
+                "It has a warning sign and few shares trade, so a sale can take days or move "
+                "the price.",
                 [o.text for o in liquidity + stock_cautions],
             )
         )

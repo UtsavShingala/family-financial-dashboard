@@ -56,6 +56,46 @@ def test_dividend_amounts_are_read_from_the_subject():
         is None
     )
     assert dividend_per_share("Special Dividend") is None  # no figure, no guess
+    # several dividends in one line add up, and NSE shortens the wording
+    tcs = "Interim Dividend - Rs 10 Per Share Special Dividend - Rs 66 Per Share"
+    assert dividend_per_share(tcs) == 76
+    assert dividend_per_share("Dividend - Rs 15.80 Per Sh") == 15.8
+    assert dividend_per_share("Annual General Meeting/Dividend - Rs 0.05 Per Share") == 0.05
+
+
+def test_a_dividend_before_a_split_counts_the_shares_of_that_time():
+    # one share became five on 2 Jan 2026; 45 shares typed in later are 9 old ones
+    late = Lot(1, A, 45, 100, entered_on=date(2026, 9, 21))
+    split = {A: [(date(2026, 1, 2), 5.0)]}
+    acts = [
+        (A, date(2025, 8, 8), "Dividend - Rs 30 Per Share"),
+        (A, date(2026, 8, 10), "Dividend - Rs 8 Per Share"),
+    ]
+    got = dividends([late], [], acts, date(2026, 12, 1), split)
+    assert [(p.qty, p.amount) for p in got] == [(9, 270), (45, 360)]
+    assert sum(p.assumed for p in got) == 630  # no buy date: all of it is an assumption
+    # a split after the day it was typed in is not in the quantity, so nothing is undone for it
+    early = Lot(1, A, 45, 100, entered_on=date(2025, 12, 1))
+    assert dividends([early], [], acts[:1], date(2026, 12, 1), split)[0].qty == 45
+
+
+def test_a_dated_purchase_rests_on_no_assumption():
+    acts = [(A, date(2025, 8, 8), "Dividend - Rs 3 Per Share")]
+    got = dividends([lot(1, 10, 100, date(2025, 1, 1))], [], acts, date(2026, 1, 1))
+    assert got[0].amount == 30 and got[0].assumed == 0
+
+
+def test_a_split_after_an_undated_purchase_was_typed_in_is_offered():
+    from financial_dashboard.portfolio.splits import Resolved
+    from financial_dashboard.read.portfolio import split_since_purchase
+
+    # 10 old shares became 1 in October 2026; 100 shares at 40.17 had been typed in in September
+    x = Lot(1, A, 100, 40.17, entered_on=date(2026, 9, 22))
+    old = Resolved(date(2022, 3, 14), 2.0, False)
+    new = Resolved(date(2026, 10, 19), 0.1, False)
+    plan = split_since_purchase(x, [old, new])
+    assert plan["new_qty"] == 10 and plan["new_price"] == pytest.approx(401.7)
+    assert split_since_purchase(x, [old]) is None  # before it was typed in: cannot be told
 
 
 def test_dividends_count_shares_held_the_day_before_the_ex_date():

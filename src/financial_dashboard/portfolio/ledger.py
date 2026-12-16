@@ -5,15 +5,17 @@ order Indian tax rules use for listed shares). A purchase with no buy date count
 since it was usually bought before anything that has a date. What is left after matching is
 what is still held; every page that counts shares uses that.
 
-Dividends are counted for the shares held on each ex-date. A purchase with no date is taken as
-held all along, which the page says. Only dividends with an ex-date in our records count, so the
-total starts when the corporate-actions history does.
+Dividends are counted for the shares held on each ex-date: a dividend paid before a split was paid
+on the old, smaller number of shares. A purchase with no date is taken as held all along, and how
+much of the total rests on that is kept apart so the page can say it. Only dividends with an
+ex-date in our records count, so the total starts when the corporate-actions history does.
 """
 
-import re
+from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from datetime import date
 
+from financial_dashboard.normalise.dividends import dividend_per_share
 from financial_dashboard.portfolio.holdings import Lot
 
 OLDEST = date.min
@@ -97,16 +99,8 @@ def held_qty(lots: list[Lot], sales: list[Sale], isin: str) -> float:
 
 # --- dividends -----------------------------------------------------------------------------
 
-_PER_SHARE = re.compile(r"\b(?:Rs|Re|INR)\.?\s*([0-9]+(?:\.[0-9]+)?)\s*/?-?\s*Per\s+Share", re.I)
-
-
-def dividend_per_share(subject: str) -> float | None:
-    """'Interim Dividend - Rs 22.25 Per Share' -> 22.25. None for anything that is not a cash
-    dividend with an amount (bonus, split, a dividend with no figure)."""
-    if "dividend" not in subject.lower():
-        return None
-    m = _PER_SHARE.search(subject)
-    return float(m.group(1)) if m else None
+# isin -> (ex-date, new shares per old) of the splits and bonuses on the exchange's record
+ShareChanges = Mapping[str, list[tuple[date, float]]]
 
 
 @dataclass(frozen=True)
@@ -115,31 +109,60 @@ class Payout:
     ex_date: date
     per_share: float
     qty: float
+    undated_qty: float = 0.0  # of those, shares from purchases with no buy date: assumed held then
 
     @property
     def amount(self) -> float:
         return self.qty * self.per_share
 
+    @property
+    def assumed(self) -> float:
+        """The part of the amount that rests on undated purchases having been held already."""
+        return min(self.undated_qty, self.qty) * self.per_share
 
-def qty_on(lots: list[Lot], sales: list[Sale], isin: str, day: date) -> float:
+
+def _shares_then(lot: Lot, day: date, changes: list[tuple[date, float]]) -> float:
+    """The lot's shares as they were before `day`. Its quantity is as of the last adjustment, else
+    the purchase, else the day it was typed in; splits between `day` and then are undone."""
+    as_of = lot.split_adjusted_to or lot.buy_date or lot.entered_on
+    qty = lot.qty
+    for ex, factor in changes:
+        if day < ex and (as_of is None or ex <= as_of):
+            qty /= factor
+    return qty
+
+
+def qty_on(
+    lots: list[Lot], sales: list[Sale], isin: str, day: date, changes: ShareChanges | None = None
+) -> float:
     """Shares held at the close before `day` (the ex-date rule: bought by the day before)."""
-    bought = sum(x.qty for x in lots if x.isin == isin and (x.buy_date is None or x.buy_date < day))
+    own = (changes or {}).get(isin, [])
+    bought = sum(
+        _shares_then(x, day, own)
+        for x in lots
+        if x.isin == isin and (x.buy_date is None or x.buy_date < day)
+    )
     sold = sum(x.qty for x in sales if x.isin == isin and x.sold_on < day)
     return max(bought - sold, 0.0)
 
 
 def dividends(
-    lots: list[Lot], sales: list[Sale], actions: list[tuple[str, date, str]], today: date
+    lots: list[Lot],
+    sales: list[Sale],
+    actions: list[tuple[str, date, str]],
+    today: date,
+    changes: ShareChanges | None = None,
 ) -> list[Payout]:
     """Cash dividends earned. `actions` are (isin, ex_date, subject); future ones are skipped."""
+    undated = [x for x in lots if x.buy_date is None]
     out = []
     for isin, ex, subject in actions:
         per = dividend_per_share(subject)
         if per is None or ex > today:
             continue
-        q = qty_on(lots, sales, isin, ex)
+        q = qty_on(lots, sales, isin, ex, changes)
         if q > 0:
-            out.append(Payout(isin, ex, per, q))
+            out.append(Payout(isin, ex, per, q, qty_on(undated, [], isin, ex, changes)))
     return sorted(out, key=lambda p: p.ex_date)
 
 

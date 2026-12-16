@@ -6,7 +6,6 @@ from financial_dashboard.core.time import IST
 from financial_dashboard.read.ahead import estimated_results, next_quarter_end
 from financial_dashboard.research.event_study import (
     action_kind,
-    dividend_amount,
     likely_range,
     quantile,
     reactions,
@@ -98,17 +97,9 @@ def test_one_time_per_quarter():
     assert same_quarter(times) == [t0, t0 + timedelta(days=91)]
 
 
-def test_dividend_amounts_and_kinds():
-    assert dividend_amount("Interim Dividend - Rs 10.25 Per Share") == 10.25
-    assert dividend_amount("Dividend - Re 0.50 Per Share") == 0.5
-    assert (
-        dividend_amount("Final Dividend - Rs 5 Per Share And Special Dividend - Rs 2 Per Share")
-        == 7
-    )
-    assert dividend_amount("Bonus 1:1") is None
-    assert (
-        action_kind("Face Value Split (Sub-Division) - From Rs 10/- Per Share To Re 1/-") == "split"
-    )
+def test_action_kinds():
+    split = "Face Value Split (Sub-Division) - From Rs 10/- Per Share To Re 1/-"
+    assert action_kind(split) == "split"
     assert action_kind("Bonus 1:1") == "bonus"
     assert action_kind("Interest Payment") == "other"
 

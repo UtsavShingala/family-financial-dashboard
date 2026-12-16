@@ -308,6 +308,8 @@ export interface PortfolioResponse {
     unpriced_invested: number;
     realised_pnl: number;
     dividends: number;
+    dividends_assumed: number; // the part resting on purchases with no buy date
+    undated_purchases: number;
     xirr_pct: number | null;
     xirr_missing: string | null;
     sales_count: number;

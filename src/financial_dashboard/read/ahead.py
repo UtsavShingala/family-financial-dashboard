@@ -32,6 +32,7 @@ from financial_dashboard.db.models import (
     QuarterResult,
 )
 from financial_dashboard.db.session import session
+from financial_dashboard.normalise.dividends import dividend_per_share
 from financial_dashboard.portfolio import garch
 from financial_dashboard.read.calendar import is_results_meeting
 from financial_dashboard.read.portfolio import benchmark_series, book, series_for
@@ -273,7 +274,7 @@ def _dividend_history(p: _Prices, s, i: Instrument, today: date) -> dict | None:
             CorporateAction.isin == i.isin, CorporateAction.ex_date < today
         )
     ).all()
-    divs = [(a.ex_date, es.dividend_amount(a.subject)) for a in acts]
+    divs = [(a.ex_date, dividend_per_share(a.subject)) for a in acts]
     divs = [(d, amt) for d, amt in divs if amt]
     if not divs:
         return None
@@ -428,7 +429,7 @@ def _ahead(days: int, mine: bool) -> dict:
         actions = []
         for a, i in s.execute(aq).all():
             kind = es.action_kind(a.subject)
-            amt = es.dividend_amount(a.subject)
+            amt = dividend_per_share(a.subject)
             stock, series = p.stock(i)
             last = series.values[-1] if series else None
             q = qty.get(i.isin)

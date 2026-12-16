@@ -16,7 +16,6 @@ the record; nothing here says which way.
 """
 
 import math
-import re
 from bisect import bisect_left
 from dataclasses import dataclass
 from datetime import date, datetime
@@ -172,19 +171,6 @@ def same_quarter(times: list[datetime], gap_days: int = 20) -> list[datetime]:
     return out
 
 
-_AMOUNT = re.compile(r"(?:Rs\.?|Re\.?|₹)\s*([0-9]+(?:\.[0-9]+)?)\s*(?:/-)?\s*Per\s+Share", re.I)
-
-
-def dividend_amount(subject: str | None) -> float | None:
-    """Rupees per share in an NSE dividend subject, summing parts ("Final Dividend - Rs 5 Per
-    Share And Special Dividend - Rs 2 Per Share" is 7). None when it is not a dividend."""
-    text = subject or ""
-    if "divid" not in text.lower():
-        return None
-    parts = [float(x) for x in _AMOUNT.findall(text)]
-    return round(sum(parts), 2) if parts else None
-
-
 def action_kind(subject: str | None) -> str:
     t = (subject or "").lower()
     if "divid" in t:
@@ -204,7 +190,6 @@ __all__ = [
     "Reaction",
     "Summary",
     "action_kind",
-    "dividend_amount",
     "likely_range",
     "quantile",
     "reactions",

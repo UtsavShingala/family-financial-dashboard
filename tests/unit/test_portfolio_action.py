@@ -37,6 +37,7 @@ def test_a_heavy_position_is_trim_with_the_line_for_this_many_stocks():
     a = decide([caution("heavy_weight")], weight_pct=33.0, n_positions=7)
     assert a.code == "trim"
     assert "33%" in a.why and "29%" in a.why and "7 stocks" in a.why
+    assert a.label == "33% of the portfolio"  # a size, never "trim" or "sell"
 
 
 def test_the_same_weight_is_not_trim_in_a_three_stock_portfolio():

@@ -7,7 +7,7 @@ from datetime import date, timedelta
 
 from sqlalchemy import func, or_, select
 
-from financial_dashboard.core.time import today_ist
+from financial_dashboard.core.time import IST, today_ist
 from financial_dashboard.db.models import (
     Announcement,
     AnnouncementExtract,
@@ -145,6 +145,20 @@ class Book:
     matched: list[ledger.Matched]
 
 
+def _lot(h: Holding) -> Lot:
+    return Lot(
+        h.id,
+        h.isin,
+        h.qty,
+        h.buy_price,
+        h.owner,
+        h.buy_date,
+        h.note,
+        h.split_adjusted_to,
+        h.created_at.astimezone(IST).date(),
+    )
+
+
 def book(s, owner: str | None = None) -> Book:
     rows = s.execute(
         select(Holding, Instrument)
@@ -154,10 +168,7 @@ def book(s, owner: str | None = None) -> Book:
     owners = sorted({h.owner for h, _ in rows if h.owner})
     if owner:
         rows = [(h, i) for h, i in rows if h.owner == owner]
-    lots = [
-        Lot(h.id, h.isin, h.qty, h.buy_price, h.owner, h.buy_date, h.note, h.split_adjusted_to)
-        for h, _ in rows
-    ]
+    lots = [_lot(h) for h, _ in rows]
     sales = [
         ledger.Sale(x.id, x.isin, x.qty, x.price, x.sold_on, x.owner, x.note)
         for x in s.scalars(select(Sale).order_by(Sale.sold_on, Sale.id))
@@ -183,18 +194,20 @@ def _lot_dict(lot: Lot, split: dict | None = None) -> dict:
     }
 
 
-def share_events_for(s, i: Instrument) -> list[splits.Resolved]:
-    """Splits and bonuses of one company: read from its prices, settled by the exchange's record."""
+def share_events_for(s, i: Instrument, bars_from: date | None = None) -> list[splits.Resolved]:
+    """Splits and bonuses of one company: read from its prices, settled by the exchange's record.
+    `bars_from` reads only the prices from that day on, when older events do not matter."""
+    start = bars_from or date.min
     if i.nse_symbol:
         rows = s.execute(
             select(DailyBar.date, DailyBar.close, DailyBar.prev_close)
-            .where(lineage.bar_filter(s, i.nse_symbol))
+            .where(lineage.bar_filter(s, i.nse_symbol), DailyBar.date >= start)
             .order_by(DailyBar.date)
         ).all()
     else:
         rows = s.execute(
             select(BseDailyBar.date, BseDailyBar.close, BseDailyBar.prev_close)
-            .where(BseDailyBar.isin == i.isin)
+            .where(BseDailyBar.isin == i.isin, BseDailyBar.date >= start)
             .order_by(BseDailyBar.date)
         ).all()
     match = [CorporateAction.isin == i.isin]
@@ -212,12 +225,13 @@ def share_events_for(s, i: Instrument) -> list[splits.Resolved]:
 def split_since_purchase(lot: Lot, events: list[splits.Resolved]) -> dict | None:
     """Share changes after a purchase that its quantity does not include yet, or None.
 
-    Counted from the later of the buy date and the last adjustment. A purchase with neither is
-    left alone: without a date there is no telling which side of a split it was bought on."""
+    Counted from the later of the buy date and the last adjustment. With neither, from the day it
+    was typed in: whether an older split is in the quantity cannot be told, but one that came
+    afterwards certainly is not (AvenuesAI's 10-into-1 consolidation of October 2026)."""
     starts = [d for d in (lot.buy_date, lot.split_adjusted_to) if d]
-    if not starts:
+    after = max(starts) if starts else lot.entered_on
+    if after is None:
         return None
-    after = max(starts)
     later = [e for e in events if e.day > after]
     if not later:
         return None
@@ -273,6 +287,27 @@ def _dividend_actions(s, isins: set[str]) -> list[tuple[str, date, str]]:
     return out
 
 
+def _share_changes(s, instruments: dict[str, Instrument]) -> dict[str, list[tuple[date, float]]]:
+    """Splits and bonuses on the exchange's record, for counting the shares an old dividend was
+    paid on. The record starts with the dividends, so none is missed for them."""
+    sym = {i.nse_symbol: isin for isin, i in instruments.items() if i.nse_symbol}
+    rows = s.execute(
+        select(
+            CorporateAction.isin,
+            CorporateAction.symbol,
+            CorporateAction.ex_date,
+            CorporateAction.subject,
+        ).where(or_(CorporateAction.isin.in_(instruments), CorporateAction.symbol.in_(list(sym))))
+    ).all()
+    out: dict[str, dict[tuple[date, str], float]] = {}
+    for isin, symbol, ex, subject in rows:
+        factor = splits.share_change(subject)
+        key = isin if isin in instruments else sym.get(symbol)
+        if key and factor and factor != 1.0:
+            out.setdefault(key, {})[ex, subject] = factor
+    return {k: [(ex, f) for (ex, _), f in sorted(v.items())] for k, v in out.items()}
+
+
 def split_plan(holding_id: int) -> dict | None:
     """What adjusting one purchase for splits since it was bought would do, or None."""
     with session() as s:
@@ -280,10 +315,7 @@ def split_plan(holding_id: int) -> dict | None:
         if h is None:
             return None
         i = s.get(Instrument, h.isin)
-        lot = Lot(
-            h.id, h.isin, h.qty, h.buy_price, h.owner, h.buy_date, h.note, h.split_adjusted_to
-        )
-        return split_since_purchase(lot, share_events_for(s, i))
+        return split_since_purchase(_lot(h), share_events_for(s, i))
 
 
 def portfolio(owner: str | None = None) -> dict:
@@ -291,7 +323,13 @@ def portfolio(owner: str | None = None) -> dict:
         b = book(s, owner)
         owners = b.owners
         today = today_ist()
-        payouts = ledger.dividends(b.lots, b.sales, _dividend_actions(s, set(b.instruments)), today)
+        payouts = ledger.dividends(
+            b.lots,
+            b.sales,
+            _dividend_actions(s, set(b.instruments)),
+            today,
+            _share_changes(s, b.instruments),
+        )
         realised: dict[str, float] = {}
         lot_isin = {lot.id: lot.isin for lot in b.lots}
         for m in b.matched:
@@ -304,10 +342,15 @@ def portfolio(owner: str | None = None) -> dict:
         for lot in b.open_lots:
             by_isin.setdefault(lot.isin, (b.instruments[lot.isin], []))[1].append(lot)
 
-        # splits after a purchase: only for companies with a dated purchase, where it can be told
+        # splits after a purchase, read from the first price that could show one
+        counted_from: dict[str, date] = {}
+        for lot in b.lots:
+            d = max(filter(None, (lot.buy_date, lot.split_adjusted_to)), default=lot.entered_on)
+            if d:
+                counted_from[lot.isin] = min(d, counted_from.get(lot.isin, d))
         events_by_isin = {
-            isin: share_events_for(s, b.instruments[isin])
-            for isin in {lot.isin for lot in b.lots if lot.buy_date or lot.split_adjusted_to}
+            isin: share_events_for(s, b.instruments[isin], d - timedelta(days=14))
+            for isin, d in counted_from.items()
         }
 
         def extras(isin: str) -> dict:
@@ -429,8 +472,9 @@ def portfolio(owner: str | None = None) -> dict:
     }
 
 
-# corporate actions (and so dividends) are on record from this day; earlier ones are not counted
-DIVIDENDS_SINCE = "2026-08-19"
+# corporate actions (and so dividends) are on record from this day (jobs/history.py filled them
+# back to here); earlier ones are not counted
+DIVIDENDS_SINCE = "2024-01-01"
 
 
 def _returns(b: Book, positions: list[dict], payouts: list, today: date) -> dict:
@@ -456,6 +500,9 @@ def _returns(b: Book, positions: list[dict], payouts: list, today: date) -> dict
     return {
         "realised_pnl": round(realised, 2),
         "dividends": round(dividends, 2),
+        # of those, the part that assumes purchases without a buy date were held all along
+        "dividends_assumed": round(sum(x.assumed for x in payouts), 2),
+        "undated_purchases": undated,
         "xirr_pct": round(rate * 100, 2) if rate is not None else None,
         "xirr_missing": why,
         "sales_count": len(b.sales),
