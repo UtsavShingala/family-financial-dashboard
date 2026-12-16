@@ -268,6 +268,15 @@ def replay() -> None:
     typer.echo(run_job("replay", run))
 
 
+@app.command()
+def forecast() -> None:
+    """Run the Forecast lab (about ten minutes of CPU). On demand, needs the `forecast` extra."""
+    from financial_dashboard.jobs.forecast import run
+    from financial_dashboard.jobs.runner import run_job
+
+    typer.echo(run_job("forecast", run))
+
+
 @app.command("repair-session")
 def repair_session(
     day: str = typer.Argument(..., help="the trading day to load, YYYY-MM-DD"),

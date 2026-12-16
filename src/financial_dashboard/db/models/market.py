@@ -302,6 +302,18 @@ class ReplayRun(Base):
     results: Mapped[list] = mapped_column(JSON, nullable=False)
 
 
+class ForecastRun(Base):
+    """One run of the Forecast lab: the code, the design, and every model's scores."""
+
+    __tablename__ = "forecast_run"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    ran_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    code_version: Mapped[str | None] = mapped_column(String(40))
+    params: Mapped[dict] = mapped_column(JSON, nullable=False)
+    results: Mapped[dict] = mapped_column(JSON, nullable=False)
+
+
 class ExpectedMoveRecord(Base, IngestedMixin):
     """What the options market priced for one stock on one day: the at-the-money straddle,
     its Black-Scholes implied volatility, the move it implies to expiry, and the part of it

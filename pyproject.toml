@@ -29,6 +29,8 @@ dependencies = [
 quant = ["arch>=8"]
 # the co-pilot's search by meaning: a ~70 MB model run locally on the CPU; without it, words only
 search = ["fastembed>=0.7"]
+# the Forecast lab's LSTM and GRU; only the machine that runs the `forecast` job needs it
+forecast = ["torch>=2.6"]
 dev = ["pytest>=8", "ruff>=0.6", "import-linter>=2"]
 
 [project.scripts]
