@@ -67,14 +67,15 @@ def _rarity(s, q: str) -> list[tuple[str, float, bool]]:
 
 
 class _Vectors:
-    """Every vector in memory (about 45 MB for 60,000 passages), reloaded when new ones arrive."""
+    """Every vector in memory (about 90 MB for 60,000 passages), reloaded when new ones arrive.
+    Stored as float16, held as float32: converting on every search took a quarter of a second."""
 
     def __init__(self) -> None:
         self.lock = threading.Lock()
         self.at = 0.0
         self.size = -1
         self.ids = np.empty(0, dtype=np.int64)
-        self.m = np.empty((0, embed.DIM), dtype=np.float16)
+        self.m = np.empty((0, embed.DIM), dtype=np.float32)
         self.isin = np.empty(0, dtype="U12")
         self.day = np.empty(0, dtype="datetime64[D]")
 
@@ -93,7 +94,7 @@ class _Vectors:
                 self.isin = np.array([r.isin or "" for r in rows], dtype="U12")
                 self.day = np.array([r.day for r in rows], dtype="datetime64[D]")
                 raw = b"".join(r.vector for r in rows)
-                self.m = np.frombuffer(raw, dtype=np.float16).reshape(-1, embed.DIM)
+                self.m = np.frombuffer(raw, np.float16).reshape(-1, embed.DIM).astype(np.float32)
                 self.size = n
             self.at = time.monotonic()
             return self
@@ -128,17 +129,26 @@ def by_meaning(s, q: str, isins: list[str] | None, since: date | None, n: int = 
     x = _vectors.load(s)
     if not len(x.ids):
         return []
-    keep = np.ones(len(x.ids), dtype=bool)
+    scores = x.m @ v
     if isins is not None:
-        keep &= np.isin(x.isin, isins)
+        scores[~np.isin(x.isin, isins)] = -np.inf
     if since is not None:
-        keep &= x.day >= np.datetime64(since)
-    at = np.flatnonzero(keep)
-    if not len(at):
-        return []
-    scores = x.m[at].astype(np.float32) @ v
-    top = np.argsort(-scores)[:n]
-    return [int(i) for i in x.ids[at[top]]]
+        scores[x.day < np.datetime64(since)] = -np.inf
+    n = min(n, len(scores))
+    top = np.argpartition(-scores, n - 1)[:n]
+    top = top[np.argsort(-scores[top], kind="stable")]
+    return [int(i) for i, s_ in zip(x.ids[top], scores[top], strict=True) if s_ > -np.inf]
+
+
+def closeness(q: str) -> float | None:
+    """How near the best passage anywhere is to the question, from the model: about 0.72-0.83 for
+    something on record, below 0.70 for most things that are not. None without the model."""
+    v = embed.query(q)
+    if v is None:
+        return None
+    with session() as s:
+        x = _vectors.load(s)
+    return float((x.m @ v).max()) if len(x.ids) else None
 
 
 def fuse(*rankings: list[int]) -> list[tuple[int, float]]:

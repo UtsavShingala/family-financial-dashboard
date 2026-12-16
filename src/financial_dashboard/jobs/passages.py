@@ -33,7 +33,7 @@ PAUSE_S = 0.2  # between batches, so a long first run does not pin the laptop
 
 def title(news: dict) -> str:
     """The plain line, then the exchange's own words when they add something."""
-    line, detail = news["line"], news["detail"]
+    line, detail = news["line"].replace(" No value was found in the filing.", ""), news["detail"]
     if detail and detail[:40].lower() not in line.lower():
         line = f"{line} {detail}"
     return line if len(line) <= 400 else line[:400].rsplit(" ", 1)[0] + " …"
@@ -120,6 +120,23 @@ def add_new() -> dict:
         rows = [news_passage(n) for n in stories if n.title and n.published_at]
         added["news"] = upsert(s, Passage, rows, ["kind", "ref"], update_cols=[])
     return added
+
+
+def refresh_titles() -> int:
+    """Rewrite what a reader sees, after the wording changes. What is searched stays as it was."""
+    with session() as s:
+        q = (
+            select(Passage.id, Passage.title, Announcement, AnnouncementExtract, Instrument)
+            .join(Announcement, cast(Announcement.id, String) == Passage.ref)
+            .outerjoin(AnnouncementExtract, AnnouncementExtract.announcement_id == Announcement.id)
+            .outerjoin(Instrument, Instrument.isin == Announcement.isin)
+            .where(Passage.kind == "filing")
+        )
+        new = [(i, old, filing_passage(a, e, n)["title"]) for i, old, a, e, n in s.execute(q)]
+        rows = [{"id": i, "title": title_} for i, old, title_ in new if title_ != old]
+        if rows:
+            s.execute(update(Passage), rows)
+    return len(rows)
 
 
 def add_vectors(limit: int | None = None, pause_s: float = PAUSE_S) -> int:

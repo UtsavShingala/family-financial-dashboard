@@ -7,6 +7,7 @@ link to the original. When nothing fits, it says so rather than showing the leas
 import re
 from collections.abc import Iterator
 from datetime import timedelta
+from itertools import zip_longest
 
 from financial_dashboard.copilot.base import Agent, Line, Link, Question
 from financial_dashboard.copilot.say import count, day, names
@@ -16,6 +17,7 @@ from financial_dashboard.read import events, home, news_feed, passages
 
 SHOWN = 5
 RECENT_DAYS = 14
+CLOSE = 0.70  # below this the best passage is usually about something else (passages.closeness)
 # words that ask for news without saying what about
 _GENERIC = re.compile(
     r"\b(?:any|the|latest|recent|new|news|khabar|filings?|filed|announce\w*|updates?|about|on|of|in|"
@@ -25,12 +27,32 @@ _GENERIC = re.compile(
     r"and|a|an|there|anything|something|why|when|which|who|it|its|ke|ka|ki|ko|par|pe|mein|me|"
     r"market|india|top|big|biggest|important|main|headlines?|exchange|nse|bse|today|ne|koi|nayi|naya)\b"
 )
+_FILLER = re.compile(r"\b(?:someone|received|got|most|more|do|not|or|if|now|will|came|come)\b")
 _MINE = re.compile(r"\b(?:my|mera|our|holdings?|portfolio|i (?:own|hold))\b")
 
 
 def search_text(q: Question) -> str:
-    """What is searched: the question in English, with the full names of the companies in it."""
-    return " ".join([english(q.norm), *(c.name for c in q.companies)])
+    """What is searched: the question in English, with the full names of the companies in it.
+    Hinglish is translated word by word, which leaves filler ("any navy of order received someone
+    company to") that pulls in unrelated stories, so there only the words that say something stay."""
+    text = english(q.norm)
+    if text != q.norm:
+        text = " ".join(_FILLER.sub(" ", _GENERIC.sub(" ", text)).split()) or text
+    return " ".join([text, *(c.name for c in q.companies)])
+
+
+def find(q: Question, isins: list[str] | None, k: int, mode: str = "hybrid") -> list[passages.Hit]:
+    """The passages for a question. One that names a company looks through its filings first, then
+    everywhere, since a news story does not carry the company's code: places alternate."""
+    text = search_text(q)
+    everywhere = passages.search(text, k=k, mode=mode) if isins is None or q.companies else []
+    if isins is None:
+        return everywhere
+    own = passages.search(text, isins=isins, k=k, mode=mode)
+    out: list[passages.Hit] = []
+    for pair in zip_longest(own, everywhere):
+        out += [h for h in pair if h and h.id not in {x.id for x in out}]
+    return out[:k]
 
 
 def run(q: Question) -> Iterator[Line | Link]:
@@ -56,17 +78,18 @@ def run(q: Question) -> Iterator[Line | Link]:
 
 
 def _search(q: Question, topic: str, isins: list[str] | None, whose: str | None):
-    hits = passages.search(search_text(q), isins=isins, k=SHOWN)
-    if q.companies and len(hits) < SHOWN:  # news stories do not carry a company's code
-        seen = {h.id for h in hits}
-        more = passages.search(search_text(q), k=SHOWN)
-        hits += [h for h in more if h.id not in seen][: SHOWN - len(hits)]
+    hits = find(q, isins, SHOWN)
     of = f" for {whose}" if whose else ""
     if not hits:
         yield Line(f"Nothing on record{of} matches that. Filings go back to January 2026.")
         yield Link("Filings", "/filings")
         return
-    yield Line(f"Closest on record{of}, best match first:")
+    near = passages.closeness(search_text(q))
+    if near is not None and near < CLOSE:
+        yield Line("Nothing on record is a close match. The nearest, for what they are worth:")
+        hits = hits[:3]
+    else:
+        yield Line(f"Closest on record{of}, best match first:")
     for h in hits:
         who = f"**{h.symbol}** " if h.symbol and not isins else ""
         yield Line(f"{day(h.day)} · {who}{h.title}", item=True)

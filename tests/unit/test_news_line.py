@@ -242,3 +242,25 @@ def test_a_client_name_loses_the_next_row_letter():
 def test_an_unnamed_executive_reads_as_a_sentence():
     n = news_line("KMP_EXIT", "Carysil Ltd", "Change in Management", "", None, None)
     assert n["line"] == "A senior executive of Carysil resigned."
+
+
+def test_a_cancelled_order_is_not_called_a_win():
+    head = "Cancellation of Letter of Award received from East Coast Railway"
+    n = news_line(
+        "ORDER_WIN",
+        "Rail Vikas Nigam Ltd",
+        "Award of Order",
+        head,
+        None,
+        None,
+        counterparty="East Coast Railway",
+    )
+    assert (
+        n["line"]
+        == "An order from East Coast Railway to Rail Vikas Nigam was cancelled or withdrawn."
+    )
+    head = "Policy for Determination of materiality: receipt of order"  # "determination" is not one
+    assert (
+        "won an order"
+        in news_line("ORDER_WIN", "X Ltd", "Award of Order", head, None, None)["line"]
+    )

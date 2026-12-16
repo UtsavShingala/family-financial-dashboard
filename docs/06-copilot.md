@@ -47,7 +47,23 @@ tuning stopped. **Do not tune on it**: write new questions instead.
 Speed, over 18 questions through the website: first words in about 50 ms (median), 0.6 s at worst
 once the caches are warm. Cost per question: nothing.
 
-<!-- search results go here -->
+**Search.** 100 questions, each written blind about one passage out of 59,330 (filings since January
+2026, and news). About half name the company; the rest only describe the event. Only that one passage
+counts as right, so these are floors: another filing about the same event would help a reader too.
+
+| Found in the first five | Share | MRR |
+|---|---|---|
+| Words alone, weighted by rarity | 48% | 0.37 |
+| Meaning alone | 64% | 0.49 |
+| Both, merged | 61% | 0.48 |
+| **As the agent runs it** (a named company's filings first) | **59%** (range 49–68%) | 0.44 |
+
+It finds about 7 in 10 when the question names the company and fewer than half when it does not. When the
+best passage is not near the question at all (cosine below 0.70), the answer says nothing on record is a
+close match. Meaning does most of the
+work; merging in words did not add anything measurable here, and is kept because it is all there is
+when the model is not installed. The likeliest gains are outside the ranking: most filings are
+indexed by the exchange's one-line summary, and the detail people ask about is in the PDF.
 
 ## Adding an agent
 

@@ -140,6 +140,10 @@ def possessive(name: str) -> str:
 _ROW_LETTER = re.compile(r"[\s,;]+\(?[a-z0-9]\s*[).]+\s*$", re.I)
 
 
+# an order filing can also say one was lost: "Cancellation of Letter of Award received from ..."
+_CANCELLED = re.compile(r"\b(?:cancel\w*|terminat\w*|withdraw\w*|rescind\w*|annul\w*)\b", re.I)
+
+
 def clean_party(cp: str | None) -> str:
     return _ROW_LETTER.sub("", (cp or "").strip()).strip(" ,;.")
 
@@ -154,6 +158,8 @@ def _line(
     worth = f" worth {crore(value)}" if value else ""
     s = sub.lower()
     if et == "ORDER_WIN":
+        if _CANCELLED.search(head):
+            return f"An order{_from(cp)} to {co} was cancelled or withdrawn."
         if value:
             return f"{co} won an order{worth}{_from(cp)}."
         return f"{co} won an order{_from(cp)}. No value was found in the filing."
