@@ -95,3 +95,11 @@ def test_the_networks_learn_a_pattern_and_repeat_exactly():
     assert np.corrcoef(got, y[400:])[0, 1] > 0.9
     again = networks.fit_predict("gru", "price", x[:400], y[:400], x[400:], seeds=(1,))
     assert np.allclose(got, again)
+
+
+def test_a_few_freak_ranges_do_not_shrink_every_har_forecast():
+    a = walk()
+    freak = fc.Asset("X", a.close, a.spread.copy())
+    freak.spread[[100, 200, 300, 400]] = 0.5  # one bad trade a day: a 65% "range"
+    clean, hurt = (fc.har_variance(x.r, x.range_var, 500)[500:] for x in (a, freak))
+    assert 0.6 < np.median(hurt) / np.median(clean) < 1.6

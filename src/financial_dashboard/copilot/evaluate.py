@@ -113,6 +113,55 @@ def score_router(with_model: bool = True, matcher: Matcher | None = None) -> dic
     }
 
 
+def score_retrieval(k: int = 5) -> dict:
+    """Is the passage a question was written about among the first `k` found? Needs the database.
+
+    Only that one passage counts as right, so this is a floor: another filing about the same event
+    would serve a reader as well. Run the way the news agent runs it: a company named in the
+    question narrows the search to its filings, which no news story carries, so those are searched
+    without narrowing."""
+    from sqlalchemy import select
+
+    from financial_dashboard.copilot.agents.news import search_text
+    from financial_dashboard.copilot.companies import matcher
+    from financial_dashboard.db.models import Passage
+    from financial_dashboard.db.session import session
+    from financial_dashboard.read import passages
+
+    rows = read("retrieval_test.jsonl")
+    with session() as s:
+        ids = {
+            (p.kind, p.ref): p.id
+            for p in s.execute(
+                select(Passage.id, Passage.kind, Passage.ref).where(
+                    Passage.ref.in_([r["ref"] for r in rows])
+                )
+            )
+        }
+    m, out, wrong = matcher(), {}, []
+    for mode in ("words", "meaning", "hybrid"):
+        hits, inverse = 0, 0.0
+        times = []
+        for r in rows:
+            q = understand(r["q"], m)
+            t = time.perf_counter()
+            found = [h.id for h in passages.search(search_text(q), k=10, mode=mode)]
+            times.append((time.perf_counter() - t) * 1000)
+            target = ids.get((r["kind"], r["ref"]))
+            place = found.index(target) + 1 if target in found else None
+            hits += place is not None and place <= k
+            inverse += 1 / place if place else 0.0
+            if mode == "hybrid" and (place is None or place > k):
+                wrong.append({**r, "place": place})
+        times.sort()
+        out[mode] = {
+            "recall": rate(hits, len(rows)),
+            "mrr": round(inverse / len(rows), 3),
+            "ms_median": round(times[len(times) // 2], 1),
+        }
+    return {**out, "wrong": wrong}
+
+
 def report(show: bool = False) -> str:
     g, r = score_guard(), score_router()
     g0, r0 = score_guard(with_model=False), score_router(with_model=False)
@@ -131,7 +180,15 @@ def report(show: bool = False) -> str:
         f"guard, rules: {g['rules_ms_median']} ms (median), {g['rules_ms_p99']} ms (99th percentile)",
         f"guard, rules and model: {g['with_model_ms_median']} ms, {g['with_model_ms_p99']} ms",
     ]
+    f = score_retrieval()
+    for mode in ("words", "meaning", "hybrid"):
+        x = f[mode]
+        out.append(
+            f"search by {mode:<24}{x['recall']['pct']:>6}%  in the first 5 "
+            f"({x['recall']['hits']} of {x['recall']['n']}), MRR {x['mrr']}, {x['ms_median']} ms"
+        )
     if show:
+        out += [f"  search {w['place'] or 'missed'}: {w['q']}" for w in f["wrong"]]
         out += [f"  guard  {w['label']} -> {w['got']}: {w['q']}" for w in g["wrong"]]
         out += [f"  router {w['intent']} -> {w['got']}: {w['q']}" for w in r["wrong"]]
     return "\n".join(out)

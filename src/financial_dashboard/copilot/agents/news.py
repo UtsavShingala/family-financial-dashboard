@@ -10,6 +10,7 @@ from datetime import timedelta
 
 from financial_dashboard.copilot.base import Agent, Line, Link, Question
 from financial_dashboard.copilot.say import count, day, names
+from financial_dashboard.copilot.text import english
 from financial_dashboard.core.time import today_ist
 from financial_dashboard.read import events, home, news_feed, passages
 
@@ -25,6 +26,11 @@ _GENERIC = re.compile(
     r"market|india|top|big|biggest|important|main|headlines?|exchange|nse|bse|today|ne|koi|nayi|naya)\b"
 )
 _MINE = re.compile(r"\b(?:my|mera|our|holdings?|portfolio|i (?:own|hold))\b")
+
+
+def search_text(q: Question) -> str:
+    """What is searched: the question in English, with the full names of the companies in it."""
+    return " ".join([english(q.norm), *(c.name for c in q.companies)])
 
 
 def run(q: Question) -> Iterator[Line | Link]:
@@ -50,7 +56,11 @@ def run(q: Question) -> Iterator[Line | Link]:
 
 
 def _search(q: Question, topic: str, isins: list[str] | None, whose: str | None):
-    hits = passages.search(q.text, isins=isins, k=SHOWN)
+    hits = passages.search(search_text(q), isins=isins, k=SHOWN)
+    if q.companies and len(hits) < SHOWN:  # news stories do not carry a company's code
+        seen = {h.id for h in hits}
+        more = passages.search(search_text(q), k=SHOWN)
+        hits += [h for h in more if h.id not in seen][: SHOWN - len(hits)]
     of = f" for {whose}" if whose else ""
     if not hits:
         yield Line(f"Nothing on record{of} matches that. Filings go back to January 2026.")

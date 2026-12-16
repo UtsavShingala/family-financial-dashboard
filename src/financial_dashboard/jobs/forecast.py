@@ -45,6 +45,14 @@ PRICE = {
 }
 
 
+# what changed after a result had been seen, and why: shown on the page
+NOTES = [
+    "The first run (16 Dec 2026, commit 19c6ca4) showed HAR failing on the two funds alone. Freak "
+    "highs and lows in their price files had thrown off how it was scaled. Only that step was "
+    "corrected; every other method, the networks included, is exactly as first run."
+]
+
+
 def load(symbol: str) -> tuple[fc.Asset, list]:
     with session() as s:
         rows = s.execute(
@@ -208,6 +216,7 @@ def run() -> dict:
         "hidden": networks.HIDDEN,
         "seeds": len(networks.SEEDS),
         "alpha": fc.ALPHA,
+        "notes": NOTES,
     }
     with session() as s:
         s.add(

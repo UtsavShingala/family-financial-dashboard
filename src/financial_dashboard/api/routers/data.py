@@ -13,6 +13,7 @@ from financial_dashboard.read import (
     calendar,
     events,
     flows,
+    forecast,
     health,
     home,
     movers,
@@ -57,6 +58,12 @@ def weekly_brief() -> dict:
 def rule_record() -> dict:
     """How often each price warning was right on 2021-2026 history, against the base rate."""
     return track_record.latest() or {"summary": {}, "rows": [], "params": None}
+
+
+@router.get("/research/forecast")
+def forecast_lab() -> dict:
+    """Neural networks against simple methods, on days none of them had seen."""
+    return forecast.latest() or {"params": None}
 
 
 @router.get("/home")

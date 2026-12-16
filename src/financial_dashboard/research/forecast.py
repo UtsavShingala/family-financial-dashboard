@@ -80,8 +80,10 @@ def garch_variance(r: np.ndarray, v: float, alpha: float, beta: float, mean: flo
 
 def har_variance(r: np.ndarray, rv: np.ndarray, start: int) -> np.ndarray:
     """Corsi's HAR on the log of the day's range variance: yesterday, last week, last month.
-    Fitted on days < start, then scaled so that on those days it matches the squared returns
-    (a range misses the overnight gap)."""
+    Fitted on days < start, then scaled to the squared returns of those days, since a range misses
+    the overnight gap. The scale is the one the QLIKE loss itself would choose, the average of
+    r^2 / h: matching the averages instead let a few freak highs and lows in the funds' files
+    shrink every other day's forecast (found after the first run, 16 Dec 2026)."""
     x = np.log(rv)
     c = np.cumsum(np.insert(x, 0, 0.0))
 
@@ -94,7 +96,7 @@ def har_variance(r: np.ndarray, rv: np.ndarray, start: int) -> np.ndarray:
     train = np.arange(22, start)
     coef, *_ = np.linalg.lstsq(f[train], x[train], rcond=None)
     h = np.exp(f @ coef)
-    h *= (r[train] ** 2).mean() / h[train].mean()
+    h *= (r[train] ** 2 / h[train]).mean()
     return np.maximum(h, TINY)
 
 

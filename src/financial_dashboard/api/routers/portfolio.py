@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 from financial_dashboard.api.auth import require_user
 from financial_dashboard.core.time import today_ist
 from financial_dashboard.portfolio import holdings
+from financial_dashboard.read import gold as read_gold
 from financial_dashboard.read import importer as read_importer
 from financial_dashboard.read import portfolio as read_portfolio
 from financial_dashboard.read import risk as read_risk
@@ -100,6 +101,12 @@ def get_risk(owner: str | None = None) -> dict:
 def get_outlook(owner: str | None = None) -> dict:
     """How wide a year can be for today's holdings: reshuffled past days, not a forecast."""
     return read_risk.outlook(owner=owner or None)
+
+
+@router.get("/gold")
+def get_gold(owner: str | None = None) -> dict:
+    """How gold moved on the days the holdings moved. Facts about the past."""
+    return read_gold.beside_gold(owner=owner or None)
 
 
 @router.post("/holdings", status_code=201)

@@ -862,3 +862,49 @@ export interface SectorsResponse {
   holdings: number;
   to_check: { symbol: string; sector: string; like: string }[];
 }
+
+/** Gold next to the holdings, on the same past days. */
+export interface GoldResponse {
+  empty: boolean;
+  name: string;
+  from: string;
+  to: string;
+  corr_mine: number;
+  corr_market: number;
+  gold_vol_pct: number;
+  bad_days: { days: number; mine_pct: number; other_pct: number; other_up: number };
+  episodes: { name: string; from: string; to: string; mine: number; market: number; gold: number }[];
+  mixes: { part: number; vol_pct: number; worst_pct: number }[];
+}
+
+/** One method of the Forecast lab. `gain` and `p` compare it with the yardstick's daily loss. */
+export interface ForecastRow {
+  model: string;
+  label: string;
+  verdict: string;
+  gain?: number;
+  p?: number;
+  better_in?: number;
+  each: Record<string, { gain: number; p: number; miss?: number; rmse?: number; mae?: number; hit?: number | null }>;
+}
+
+export interface ForecastLab {
+  ran_at: string;
+  code_version: string | null;
+  params: {
+    symbols: { symbol: string; name: string }[];
+    from: string;
+    to: string;
+    days: number;
+    fits: number;
+    refit_every: number;
+    lookback: number;
+    hidden: number;
+    seeds: number;
+    alpha: number;
+    notes?: string[];
+  };
+  volatility: ForecastRow[];
+  price: ForecastRow[];
+  days_up: Record<string, number>;
+}

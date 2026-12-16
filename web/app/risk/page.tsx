@@ -8,6 +8,7 @@ import { Info } from "@/components/Icons";
 import { MoodBadge } from "@/components/MoodBadge";
 import { sigmaLine } from "@/components/VolatilityNote";
 import { CardSkeletons, Empty, ErrorNote } from "@/components/States";
+import { GoldCard } from "@/components/GoldCard";
 import { SectorConcentration } from "@/components/SectorPanel";
 import { Card, Chip, PageHeader, SectionTitle, StatTile, segmentBtn, segmentWrap } from "@/components/ui";
 import { useApi } from "@/components/useApi";
@@ -468,6 +469,7 @@ export default function RiskPage() {
             <div className={`space-y-8 transition-opacity ${outlook.stale ? "opacity-50" : ""}`}>
               <Outlook o={o} />
               <Stress o={o} />
+              <GoldCard owner={owner} />
             </div>
           )}
           <Holdings r={r} />

@@ -69,6 +69,7 @@ const GROUPS: { title: string; items: Item[] }[] = [
     title: "Trust",
     items: [
       { href: "/track-record", label: "Track record", short: "Record", Icon: Activity },
+      { href: "/forecast-lab", label: "Forecast lab", short: "Lab", Icon: TrendingUp },
       // on phones Status lives in the top bar, so the tab bar keeps five everyday pages
       { href: "/status", label: "Status", short: "Status", Icon: Activity },
     ],
