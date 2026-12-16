@@ -14,6 +14,7 @@ import { ArrowDownRight, ArrowUpRight, Minus } from "@/components/Icons";
 import { PerformancePanel } from "@/components/PerformancePanel";
 import { ReturnsStrip } from "@/components/ReturnsStrip";
 import { SalesBlock } from "@/components/SalesBlock";
+import { SectorPanel } from "@/components/SectorPanel";
 import { SplitNote } from "@/components/SplitNote";
 import { CardSkeletons, Empty, ErrorNote, Honesty } from "@/components/States";
 import { Card, Chip, PageHeader, SectionTitle, StatTile, controlClass, segmentBtn, segmentWrap } from "@/components/ui";
@@ -45,7 +46,7 @@ function Gain({ amount, percent, big = false }: { amount: number | null; percent
   );
 }
 
-type SortKey = "company" | "shares" | "avg" | "price" | "today" | "value" | "pnl" | "pnlPct" | "status";
+type SortKey = "company" | "sector" | "shares" | "avg" | "price" | "today" | "value" | "pnl" | "pnlPct" | "status";
 
 // most urgent first when the Status column is sorted
 const ACTION_RANK: Record<SuggestedAction["code"], number> = {
@@ -74,7 +75,10 @@ interface SortDef {
 // One entry per number a row shows, grouped by the column it sits in. A first click gives text
 // A to Z and numbers largest first. A holding with no price goes last whichever way it runs.
 const SORT_COLUMNS: SortDef[][] = [
-  [{ key: "company", label: "Company", hint: "name", firstDesc: false, get: (p) => (p.symbol ?? p.name).toUpperCase() }],
+  [
+    { key: "company", label: "Company", hint: "name", firstDesc: false, get: (p) => (p.symbol ?? p.name).toUpperCase() },
+    { key: "sector", label: "Sector", hint: "sector", firstDesc: false, get: (p) => p.industry },
+  ],
   [
     { key: "shares", label: "Shares", hint: "number of shares", firstDesc: true, get: (p) => p.qty },
     { key: "avg", label: "Avg price", hint: "average buy price", firstDesc: true, get: (p) => p.avg_price },
@@ -91,6 +95,9 @@ const SORT_COLUMNS: SortDef[][] = [
   [{ key: "status", label: "Status", hint: "what needs a look first", firstDesc: false, get: (p) => ACTION_RANK[p.action.code] }],
 ];
 const SORTS = SORT_COLUMNS.flat();
+
+// the API's own name for holdings with no sector, so picking that row filters to them
+const SECTOR_UNKNOWN = "Sector not known";
 
 function sortPositions(rows: Position[], key: SortKey, desc: boolean): Position[] {
   const get = SORTS.find((c) => c.key === key)!.get;
@@ -148,6 +155,7 @@ function PositionRow({
             </span>
           </div>
           <div className="t-name truncate text-[0.8125rem]">{p.name}</div>
+          <div className="t-meta truncate text-xs">{p.industry ?? SECTOR_UNKNOWN}</div>
           </div>
         </div>
 
@@ -291,6 +299,8 @@ export default function PortfolioPage() {
     setSort((cur) =>
       cur.key === key ? { key, desc: !cur.desc } : { key, desc: SORTS.find((c) => c.key === key)!.firstDesc },
     );
+  const [sector, setSector] = useState<string | null>(null);
+  const shown = (data?.positions ?? []).filter((p) => !sector || (p.industry ?? SECTOR_UNKNOWN) === sector);
   const t = data?.totals;
   const priceDate = data?.positions.find((p) => p.price_date)?.price_date;
   const undated = data?.positions.reduce((n, p) => n + p.lots.filter((l) => !l.buy_date).length, 0) ?? 0;
@@ -375,7 +385,7 @@ export default function PortfolioPage() {
           {data.owners.length > 0 && (
             <div className={`${segmentWrap} max-w-full overflow-x-auto`} role="group" aria-label="Whose holdings">
               {["", ...data.owners].map((o) => (
-                <button key={o || "all"} type="button" aria-pressed={owner === o} onClick={() => setOwner(o)} className={`shrink-0 ${segmentBtn(owner === o)}`}>
+                <button key={o || "all"} type="button" aria-pressed={owner === o} onClick={() => { setOwner(o); setSector(null); }} className={`shrink-0 ${segmentBtn(owner === o)}`}>
                   {o || "Whole family"}
                 </button>
               ))}
@@ -411,6 +421,19 @@ export default function PortfolioPage() {
                   {t.unpriced_positions === 1 ? "has" : "have"} no price on either exchange yet. They are left out of
                   “Worth today” and profit, not counted as zero.
                 </p>
+              )}
+
+              <SectorPanel owner={owner} version={version} selected={sector} onSelect={setSector} />
+
+              {sector && (
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.9375rem]">
+                  <span>
+                    Showing <strong>{sector}</strong>: {shown.length} of {data.positions.length} holdings
+                  </span>
+                  <button type="button" onClick={() => setSector(null)} className="font-semibold text-accent-ink hover:underline">
+                    Show all
+                  </button>
+                </div>
               )}
 
               <Card className="overflow-hidden">
@@ -467,7 +490,7 @@ export default function PortfolioPage() {
                   </button>
                 </div>
                 <ul className="divide-y divide-line">
-                  {sortPositions(data.positions, sort.key, sort.desc).map((p) => (
+                  {sortPositions(shown, sort.key, sort.desc).map((p) => (
                     <PositionRow key={p.isin} p={p} owners={data.owners} onChanged={reload} />
                   ))}
                 </ul>

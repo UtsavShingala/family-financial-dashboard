@@ -8,6 +8,7 @@ import { NewsRow } from "@/components/NewsRow";
 import { NewsStoryRow } from "@/components/NewsStoryRow";
 import { CardSkeletons, ErrorNote, Honesty } from "@/components/States";
 import { MoodBadge } from "@/components/MoodBadge";
+import { SectorStrip } from "@/components/SectorPanel";
 import { Card, PageHeader, SectionTitle, StatTile } from "@/components/ui";
 import { useApi } from "@/components/useApi";
 import { inDays, longDate, pct, rupees, shortDate, signedRupees, splitAmount } from "@/lib/format";
@@ -143,6 +144,8 @@ export default function HomePage() {
               <More href="/portfolio">Add holdings</More>
             </Card>
           )}
+
+          {t && <SectorStrip />}
 
           <div className="grid gap-x-10 gap-y-8 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
             <section className="min-w-0 space-y-4">

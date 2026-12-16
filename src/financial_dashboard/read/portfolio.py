@@ -24,6 +24,7 @@ from financial_dashboard.db.models import (
     Shareholding,
 )
 from financial_dashboard.db.session import session
+from financial_dashboard.normalise.sectors import sector_of
 from financial_dashboard.portfolio import ledger, splits
 from financial_dashboard.portfolio.action import decide
 from financial_dashboard.portfolio.health import HoldingFacts, check
@@ -389,7 +390,7 @@ def portfolio(owner: str | None = None) -> dict:
                 is_sme=i.is_sme,
                 is_illiquid=i.is_illiquid,
                 cap_bucket=cap_bucket(i.mcap_cr),
-                industry=i.industry,
+                industry=sector_of(i.isin, i.name, i.industry),
                 **extras(i.isin),
             )
             positions.append(p)

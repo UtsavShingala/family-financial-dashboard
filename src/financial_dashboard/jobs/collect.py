@@ -50,6 +50,7 @@ from financial_dashboard.db.models import (
 )
 from financial_dashboard.db.session import session, upsert
 from financial_dashboard.normalise import instruments as norm_instruments
+from financial_dashboard.normalise import sectors as norm_sectors
 
 log = logging.getLogger(__name__)
 
@@ -135,7 +136,7 @@ def collect_bse_eod(day: date | None = None) -> dict:
 
 
 def collect_industries() -> dict:
-    """Industry per company from NSE's index list; companies not on it are left as they are."""
+    """Industry per company from NSE's index list, then config/sectors.yaml for those not on it."""
     by_isin = industry.fetch()
     with session() as s:
         known = set(s.scalars(select(Instrument.isin).where(Instrument.isin.in_(by_isin))))
@@ -144,7 +145,42 @@ def collect_industries() -> dict:
         # required column (name, ...) even though each of these rows already exists
         if rows:
             s.execute(update(Instrument), rows)
-    return {"upserted": len(rows), "listed": len(by_isin)}
+        filled = _apply_sector_file(s, listed=set(by_isin))
+    return {"upserted": len(rows), "listed": len(by_isin), "from_file": filled}
+
+
+def _apply_sector_file(s, listed: set[str] | None = None) -> int:
+    """Write config/sectors.yaml's sectors. NSE's tag wins: companies on its list (`listed`, or
+    without it any company already tagged differently by NSE) are left alone."""
+    entries = norm_sectors.load()
+    now = dict(
+        s.execute(
+            select(Instrument.isin, Instrument.industry).where(Instrument.isin.in_(entries))
+        ).all()
+    )
+    rows = [
+        {"isin": isin, "industry": entries[isin].sector}
+        for isin, current in now.items()
+        if (isin not in listed if listed is not None else current is None)
+        and current != entries[isin].sector
+    ]
+    if rows:
+        s.execute(update(Instrument), rows)
+    return len(rows)
+
+
+def apply_sector_file() -> dict:
+    """After editing config/sectors.yaml: fill the sectors without asking NSE for anything, and
+    name the holdings that still have none."""
+    with session() as s:
+        filled = _apply_sector_file(s)
+        missing = s.scalars(
+            select(Instrument.name)
+            .join(Holding, Holding.isin == Instrument.isin)
+            .where(Instrument.industry.is_(None), Instrument.isin.like("INE%"))
+            .distinct()
+        ).all()
+    return {"filled": filled, "holdings_without_a_sector": sorted(missing)}
 
 
 def collect_flows() -> dict:

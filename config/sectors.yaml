@@ -1,0 +1,32 @@
+# Sectors for companies NSE's list leaves out. NSE tags about 750 companies (the Nifty Total Market)
+# with one of 22 industries; smaller ones and those only on BSE get theirs here, in NSE's own words.
+#
+# NSE always wins: an entry is used only while the company is not on NSE's list.
+# `like` is the evidence: companies in the same business and how NSE tags them (checked 16 Dec 2026).
+# `check: true` marks a judgement call, where the business is mixed or sources disagree.
+#
+# After a change: uv run --no-sync financial-dashboard sectors
+
+sectors:
+  - { isin: INE449G01018, symbol: AGRITECH,   sector: Fast Moving Consumer Goods, like: "farming and plantations; KSCL, GODREJAGRO" }
+  - { isin: INE643K01018, symbol: ARIHANTSUP, sector: Realty, like: "homes; SUNTECK" }
+  - { isin: INE306A01021, symbol: BAJAJHIND,  sector: Fast Moving Consumer Goods, like: "sugar; BALRAMCHIN, RENUKA, TRIVENI" }
+  - { isin: INE412G01024, symbol: BCLIND,     sector: Fast Moving Consumer Goods, like: "edible oil and distillery; PATANJALI, PICCADIL" }
+  - { isin: INE893C01032, symbol: BGDL,       sector: Services, like: "trades many goods; MMTC, REDINGTON. Data sites disagree (retail, trading, hardware)", check: true }
+  - { isin: INE278R01034, symbol: DHARAN,     sector: Construction, like: "EPC contracts since 2025, homes before; NCC, ASHOKA", check: true }
+  - { isin: INE512B01022, symbol: FCSSOFT,    sector: Information Technology, like: "software services; LATENTVIEW" }
+  - { isin: INE581X01021, symbol: GLOBE,      sector: Textiles, like: "fabric and garments; KPRMILL, TRIDENT" }
+  - { isin: INE834I01025, symbol: KHADIM,     sector: Consumer Durables, like: "footwear; BATAINDIA, RELAXO, CAMPUS" }
+  - { isin: INE437D01010, symbol: MAGNAELQ,   sector: Capital Goods, like: "castings; AIAENG, ELECTCAST" }
+  - { isin: INE0CG401037, symbol: MUKKA,      sector: Fast Moving Consumer Goods, like: "fish meal and feed; AVANTIFEED, GODREJAGRO" }
+  - { isin: INE301O01023, symbol: NSDL,       sector: Financial Services, like: "depository; CDSL" }
+  - { isin: INE999K01014, symbol: GREENPOWER, sector: Power, like: "sells wind power; NHPC" }
+  - { isin: INE06IR01021, symbol: OSIAHYPER,  sector: Consumer Services, like: "supermarkets; DMART, VMART" }
+  - { isin: INE603A01013, symbol: PRAKASH,    sector: Metals & Mining, like: "steel maker; SARDAEN, JSL" }
+  - { isin: INE696K01024, symbol: PRAKASHSTL, sector: Capital Goods, like: "steel tubes; RATNAMANI, WELCORP" }
+  - { isin: INE004A01022, symbol: PROTEAN,    sector: Information Technology, like: "government IT services; every data site says IT" }
+  - { isin: INE230R01035, symbol: RAMASTEEL,  sector: Capital Goods, like: "steel tubes; APLAPOLLO, JINDALSAW" }
+  - { isin: INE278H01035, symbol: SANDHAR,    sector: Automobile and Auto Components, like: "vehicle parts; UNOMINDA, BELRISE" }
+  - { isin: INE074H01012, symbol: SARTHAKIND, sector: Capital Goods, like: "makes LPG cylinders, and trades commodities (data sites split: trading or industrial products)", check: true }
+  - { isin: INE640G01020, symbol: SBIFUNDS,   sector: Financial Services, like: "fund house; HDFCAMC, NAM-INDIA" }
+  - { isin: INE010R01023, symbol: ULTRACAB,   sector: Capital Goods, like: "cables; POLYCAB, KEI" }

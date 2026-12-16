@@ -8,6 +8,7 @@ import { Info } from "@/components/Icons";
 import { MoodBadge } from "@/components/MoodBadge";
 import { sigmaLine } from "@/components/VolatilityNote";
 import { CardSkeletons, Empty, ErrorNote } from "@/components/States";
+import { SectorConcentration } from "@/components/SectorPanel";
 import { Card, Chip, PageHeader, SectionTitle, StatTile, segmentBtn, segmentWrap } from "@/components/ui";
 import { useApi } from "@/components/useApi";
 import { qs } from "@/lib/api";
@@ -95,7 +96,7 @@ function Falls({ r }: { r: RiskResponse }) {
 
 // --- moving together -----------------------------------------------------------------------
 
-function Together({ r }: { r: RiskResponse }) {
+function Together({ r, owner }: { r: RiskResponse; owner: string }) {
   const t = r.together!;
   return (
     <section className="space-y-4">
@@ -118,6 +119,7 @@ function Together({ r }: { r: RiskResponse }) {
           )}
           .
         </Lede>
+        <SectorConcentration owner={owner} />
         {t.groups.length > 0 && (
           <div className="space-y-3 border-t border-line pt-5">
             <h3 className="t-overline">Groups that move together</h3>
@@ -459,7 +461,7 @@ export default function RiskPage() {
         <div className={`space-y-8 transition-opacity ${risk.stale ? "opacity-50" : ""}`}>
           <Glance r={r} />
           <Falls r={r} />
-          <Together r={r} />
+          <Together r={r} owner={owner} />
           {outlook.error && <ErrorNote message={outlook.error} />}
           {outlook.loading && <CardSkeletons count={1} />}
           {o && !o.empty && (

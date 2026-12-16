@@ -838,3 +838,27 @@ export interface EventTypesResponse {
   min_mcap_cr: number;
   types: EventTypeRate[];
 }
+
+/** One sector of the portfolio: its share, and your part's move next to the sector's. */
+export interface SectorRow {
+  sector: string;
+  value: number;
+  weight_pct: number | null;
+  count: number;
+  symbols: string[];
+  yours_pct?: number | null;
+  sector_pct?: number | null; // the sector's middle stock
+  sector_count?: number;
+  sector_up?: number;
+}
+
+export interface SectorsResponse {
+  window: string;
+  label: string;
+  windows: { key: string; label: string; days: number; available: boolean }[];
+  from: string | null;
+  to: string | null;
+  sectors: SectorRow[];
+  holdings: number;
+  to_check: { symbol: string; sector: string; like: string }[];
+}

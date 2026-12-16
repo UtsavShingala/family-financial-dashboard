@@ -11,6 +11,7 @@ from financial_dashboard.portfolio import holdings
 from financial_dashboard.read import importer as read_importer
 from financial_dashboard.read import portfolio as read_portfolio
 from financial_dashboard.read import risk as read_risk
+from financial_dashboard.read import sectors as read_sectors
 
 router = APIRouter(
     prefix="/api/portfolio", tags=["portfolio"], dependencies=[Depends(require_user)]
@@ -81,6 +82,12 @@ def get_portfolio(owner: str | None = None) -> dict:
 @router.get("/performance")
 def get_performance(owner: str | None = None) -> dict:
     return read_portfolio.performance(owner=owner or None)
+
+
+@router.get("/sectors")
+def get_sectors(window: str = "1m", owner: str | None = None) -> dict:
+    """The portfolio by sector, and how your part of each moved next to the sector itself."""
+    return read_sectors.by_sector(window=window, owner=owner or None)
 
 
 @router.get("/risk")

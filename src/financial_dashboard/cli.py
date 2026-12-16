@@ -174,6 +174,15 @@ def reconcile(days: int = typer.Option(7, help="how many days back to verify")) 
         raise typer.Exit(1)
 
 
+@app.command()
+def sectors() -> None:
+    """Fill sectors from config/sectors.yaml and list holdings that still have none."""
+    from financial_dashboard.jobs.collect import apply_sector_file
+    from financial_dashboard.jobs.runner import run_job
+
+    typer.echo(run_job("sectors", apply_sector_file))
+
+
 @app.command("expected-moves")
 def expected_moves(
     symbols: str = typer.Option(
