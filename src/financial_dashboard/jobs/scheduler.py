@@ -11,7 +11,7 @@ from apscheduler.triggers.date import DateTrigger
 
 from financial_dashboard.core.settings import settings
 from financial_dashboard.core.time import IST, now_ist
-from financial_dashboard.jobs import backup, bse_gate, collect, pipeline, reconcile, tidy
+from financial_dashboard.jobs import backup, bse_gate, collect, passages, pipeline, reconcile, tidy
 from financial_dashboard.jobs.runner import run_job
 from financial_dashboard.measure import doctor, outcomes
 
@@ -43,6 +43,7 @@ JOBS: dict[str, Callable[[], object]] = {
     "deals": collect.collect_deals,
     "amfi": collect.collect_amfi,
     "rss": collect.collect_rss,
+    "passages": passages.build,
 }
 
 STARTUP_RECONCILE_DELAY = timedelta(seconds=20)

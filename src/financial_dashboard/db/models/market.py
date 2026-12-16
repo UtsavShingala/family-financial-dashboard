@@ -31,6 +31,7 @@ class DailyBar(Base, IngestedMixin):
     """From NSE sec_bhavdata_full. vwap = AVG_PRICE."""
 
     __tablename__ = "daily_bar"
+    __table_args__ = (Index("ix_daily_bar_date", "date"),)  # the key starts with the symbol
 
     symbol: Mapped[str] = mapped_column(String(20), primary_key=True)
     date: Mapped[date] = mapped_column(Date, primary_key=True)

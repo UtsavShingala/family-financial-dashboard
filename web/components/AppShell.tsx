@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { Activity, Briefcase, Calendar, Clock, FileText, HomeIcon, LogOut, Logo, Newspaper, PanelLeft, Search, Shield, TrendingUp } from "@/components/Icons";
+import { Activity, Briefcase, Calendar, Clock, FileText, HomeIcon, LogOut, Logo, MessageCircle, Newspaper, PanelLeft, Search, Shield, TrendingUp } from "@/components/Icons";
 import { StatusBanner, StatusFooter, statusWords, useStatus } from "@/components/SiteStatus";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { api } from "@/lib/api";
@@ -26,7 +26,14 @@ interface Item {
 }
 
 const GROUPS: { title: string; items: Item[] }[] = [
-  { title: "", items: [{ href: "/", label: "Home", short: "Home", Icon: HomeIcon, tab: true }] },
+  {
+    title: "",
+    items: [
+      { href: "/", label: "Home", short: "Home", Icon: HomeIcon, tab: true },
+      // sidebar, and the top bar on phones: the tab bar keeps five
+      { href: "/ask", label: "Ask", short: "Ask", Icon: MessageCircle },
+    ],
+  },
   {
     title: "Your money",
     items: [
@@ -259,6 +266,9 @@ function PhoneTopBar() {
         <span className="hidden min-[380px]:inline">Family Dashboard</span>
       </Link>
       <div className="ml-auto flex items-center">
+        <Link href="/ask" aria-label="Ask a question" className={icon}>
+          <MessageCircle className="h-5 w-5" />
+        </Link>
         <Link href="/search" aria-label="Search a company" className={icon}>
           <Search className="h-5 w-5" />
         </Link>

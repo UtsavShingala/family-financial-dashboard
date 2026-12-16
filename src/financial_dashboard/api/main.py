@@ -7,17 +7,19 @@ from fastapi import Depends, FastAPI
 from fastapi.responses import HTMLResponse
 
 from financial_dashboard.api import auth
-from financial_dashboard.api.routers import data, portfolio
+from financial_dashboard.api.routers import copilot, data, portfolio
 from financial_dashboard.classify.stage1 import event_types
+from financial_dashboard.copilot.service import warm_up
 from financial_dashboard.core.settings import settings
 from financial_dashboard.core.time import today_ist
 from financial_dashboard.read.events import day_events
 from financial_dashboard.read.health import latest_runs
 
-app = FastAPI(title="Family Financial Dashboard", version="0.3.0")
+app = FastAPI(title="Family Financial Dashboard", version="0.3.0", lifespan=warm_up)
 app.include_router(auth.router)
 app.include_router(data.router)
 app.include_router(portfolio.router)
+app.include_router(copilot.router)
 
 
 @app.get("/health")

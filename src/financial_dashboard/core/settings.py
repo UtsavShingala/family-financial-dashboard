@@ -24,6 +24,10 @@ class Settings(BaseSettings):
     llm_max_calls_per_day: int = 150  # hard ceiling across all models; regex still runs beyond it
     llm_timeout_seconds: float = 60.0
     llm_max_input_chars: int = 9000  # ~2,300 tokens of filing text per call
+    # the co-pilot's optional summary sentence. Off even with a key: its lines hold the family's
+    # numbers, and turning this on sends them to the provider above
+    copilot_llm: bool = False
+    copilot_model: str = "openai/gpt-4o-mini"
 
     # dashboard login: one shared family password. Empty = open (local development only)
     family_password: str = ""

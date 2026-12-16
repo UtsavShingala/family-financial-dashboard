@@ -156,6 +156,11 @@ export const TrendingUp = (p: P) => (
     <path d="M3 17l6-6 4 4 8-8M15 7h6v6" />
   </Svg>
 );
+export const MessageCircle = (p: P) => (
+  <Svg {...p}>
+    <path d="M21 11.5a8.5 8.5 0 0 1-12.4 7.6L3 21l1.9-5.6A8.5 8.5 0 1 1 21 11.5z" />
+  </Svg>
+);
 export const PanelLeft = (p: P) => (
   <Svg {...p}>
     <rect x="3" y="4" width="18" height="16" rx="2" />

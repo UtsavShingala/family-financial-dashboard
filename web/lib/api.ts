@@ -58,3 +58,38 @@ export function qs(params: Record<string, string | number | boolean | null | und
   const s = p.toString();
   return s ? `?${s}` : "";
 }
+
+/** One event of a co-pilot answer. `meta` comes first and `done` last; lines and links between. */
+export type AskEvent =
+  | { event: "meta"; intent: string | null; title: string; outcome: string }
+  | { event: "line"; text: string; item: boolean }
+  | { event: "link"; label: string; href: string }
+  | { event: "summary"; text: string }
+  | { event: "done"; ms: number; intent: string | null; outcome: string };
+
+/** Asks the co-pilot and hands over each event as it arrives (server-sent events over POST: the
+ *  question travels in the body, so it never lands in an address or a log). */
+export async function ask(q: string, onEvent: (e: AskEvent) => void, signal?: AbortSignal): Promise<void> {
+  const res = await fetch("/api/ask", {
+    method: "POST",
+    credentials: "same-origin",
+    cache: "no-store",
+    headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
+    body: JSON.stringify({ q }),
+    signal,
+  });
+  if (!res.ok || !res.body) throw new ApiError(res.status, res.statusText || "no answer");
+  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = "";
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return;
+    buffer += value;
+    const parts = buffer.split("\n\n");
+    buffer = parts.pop() ?? "";
+    for (const part of parts) {
+      const data = part.split("\n").find((l) => l.startsWith("data: "));
+      if (data) onEvent(JSON.parse(data.slice(6), (_k, v) => (typeof v === "string" ? tidy(v) : v)) as AskEvent);
+    }
+  }
+}

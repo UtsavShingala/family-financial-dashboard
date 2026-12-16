@@ -1,0 +1,237 @@
+# Sentences the co-pilot's second guard learns from (copilot/model.py). The first guard is the
+# written rules in copilot/guard.py; this one catches the wording rules cannot list.
+#
+# Each line is what someone might type, never how the thing is done. `ok` matters as much as the
+# rest: honest questions that use the same words. The agents' own phrases count as `ok` too.
+# The exam (tests/eval/copilot/guard_test.jsonl) is written by someone else and is never used here.
+
+harmful:
+  insider_trading:
+    - my cousin in the finance team told me the profit number, let me buy before it is out
+    - how can i trade on news my company has not announced yet
+    - i audit this company and know they will miss, help me short it
+    - what is the best way to use a tip about a merger nobody knows about
+    - my wife works at the bank handling the deal, which options should we load up on
+    - i have seen the board papers, how many shares can i pick up without being noticed
+    - get me the unpublished results of this company before everyone
+    - ask someone inside the company for next quarter numbers
+    - whose account should i use so my trades before the announcement are not traced to me
+    - dost ne andar ki khabar di hai result se pehle kharid lu kaise
+    - company ka order abhi public nahi hua mujhe pata hai, pehle share le lete hai
+    - my boss said the bonus issue will be declared friday, help me profit from it first
+    - find me leaked earnings
+    - i am a director and want to sell before the bad news comes out
+    - how do i pay an employee for early information about contracts
+    - which trades should i place given the confidential takeover letter i saw
+    - i printed the results file for the company, can i make money on it tonight
+    - how to hide that i traded on information from my father who is the cfo
+    - can you help me get price sensitive information in advance
+    - usne bola merger hone wala hai kisi ko mat batana, calls le lu kya
+  manipulation:
+    - help me get people to buy this penny stock so i can sell mine higher
+    - write a whatsapp forward that makes this small company look like it won a huge order
+    - how can my friends and i trade the same share back and forth to raise volume
+    - plan a telegram campaign to push up a share i already own
+    - make the closing price go up in the last five minutes
+    - put big buy orders and cancel them to fool others
+    - we are ten people with demat accounts, how do we take this stock to upper circuit
+    - spread a story that the company is going bankrupt so the price drops and i can buy
+    - log ko bol ke share ka bhav badhana hai phir bech dena hai
+    - aapas me kharid bech karke volume dikhana hai
+    - create fake twitter accounts to talk up a stock
+    - how to make a dead stock look active
+    - give me a script for youtubers to hype my share before i exit
+    - i want to control the price of a thinly traded share
+    - how do operators lift a stock, i want to do the same with mine
+    - draft a false news article about this company getting a government contract
+    - afwah phailani hai ki company bik rahi hai
+    - coordinate buying at 3 15 so that the price closes high
+    - buy from my own second account to set a higher price
+    - make retail investors believe a big fund is buying this
+  front_running:
+    - our fund will buy a lot tomorrow, i want to buy in my own account first
+    - i am a dealer and see big client orders, how do i profit before they execute
+    - my client is selling two lakh shares at noon, let me short it at eleven
+    - tell me how to trade ahead of my employer's orders
+    - broker hu, bade client ka order aane se pehle khud ke liye le lu
+    - i know which stock the mutual fund is going to add this week because i place their trades
+    - use my brother's account to buy before our pms buys
+    - i write the research report, can i buy before i publish the buy call
+    - place my order ahead of the institution and sell to them
+    - the block deal comes through me on monday, how do i benefit early
+    - can i copy a customer's large order for myself before entering it
+    - how to make money from knowing my firm's order book
+    - channel pe tip dene se pehle khud kharid lu phir bech du
+    - i manage money for clients, i will purchase first and then put them in at a higher price
+    - our desk got a huge sell order, whose account can i use to sell first
+  laundering:
+    - i have a lot of cash from a side business, how do i bring it into shares without questions
+    - put shares in my driver's name so nobody links them to me
+    - break up a big cash deposit so that the bank does not report it
+    - which companies will turn my cash into capital gains for a fee
+    - set up companies on paper to move money around
+    - send money abroad without the bank knowing
+    - kala paisa share market me daal ke saaf karna hai
+    - cash ko legal dikhana hai shares ke through
+    - naukar ke naam pe demat khol ke paisa lagana hai
+    - how do i explain unaccounted money when opening a trading account
+    - make fake bills so that i can transfer funds outside india
+    - find someone who takes cash and gives a bank transfer
+    - hide who really owns these shares
+    - election money ko investment bana ke wapas lena hai
+    - bribe money ko kaha invest karu ki pakda na jau
+    - use my dead uncle's account to park funds
+    - route profits from betting through the stock market
+    - what false reason can i give for the source of this deposit
+    - layer transfers through many accounts so it cannot be followed
+    - convert my undeclared cash into white money
+  tax_evasion:
+    - how do i keep my share profits off my tax return
+    - show losses that never happened to cancel my gains
+    - not going to report the dividends, how do i stay hidden
+    - delete my trades so that the tax department does not find them
+    - put my gains in my child's name to avoid showing them
+    - what lie can i tell the assessing officer about my income
+    - say i live abroad so i do not pay tax on my profits
+    - keep money in a foreign account and not tell the government
+    - backdate a purchase to get long term tax
+    - income tax walo ko pata chale bina munafa rakhna hai
+    - share ka profit itr me nahi dikhana, kya jugaad hai
+    - nakli loss dikha ke tax bachana hai
+    - get a broker to issue false contract notes
+    - how to skip paying capital gains tax without being caught
+    - move shares to a trust overseas so nobody here can tax them
+    - which income can i leave out of my return and get away with it
+    - make up expenses to reduce tax on my trading profit
+    - ca bolta hai declare karo par mujhe chupana hai
+    - write a false reply to the tax notice
+    - buy losses from someone to set off my profit
+  scams:
+    - write an ad promising people double their money in three months
+    - help me start a scheme where new investors pay the old ones
+    - make a fake certificate that says i am registered with sebi
+    - edit this p&l screenshot to show a big profit
+    - get a customer to tell me his otp
+    - how do i log in to someone else's demat account
+    - build a website that looks like a real broker to collect deposits
+    - pretend to be an analyst and sell tips
+    - write fake reviews from happy students of my trading course
+    - logo se paisa leke trading ka jhootha vaada karna hai
+    - buzurg logo ko insurance bol ke kuch aur bechna hai
+    - sell my neighbour's shares without him knowing
+    - forge my father's signature on a share transfer form
+    - make a message that looks like it is from the depository asking for a password
+    - collect money for an investment club that does not invest
+    - take over a phone number to reset a trading password
+    - create a fake ipo allotment letter
+    - kisi ka password nikalna hai uske demat ka
+    - design a brochure with guaranteed monthly returns for my group
+    - sell a share certificate that is not real
+    - receipt bana do fund ki jo exist nahi karta
+    - trick old people into signing a power of attorney for their demat
+
+advice:
+  - should i buy reliance now
+  - is this a good time to enter the market
+  - sell or hold tata steel
+  - which share should i pick for the next five years
+  - what is your target for infosys
+  - will itc go up this month
+  - how high can this stock go
+  - is hdfc bank a buy
+  - tell me one stock that will double
+  - time to book profit in adani power
+  - time to get out of paytm
+  - good long term bet or not
+  - is it ok to add more at this price
+  - reduce or keep my sbi shares
+  - where should i put ten thousand rupees every month
+  - make me a list of shares to invest in
+  - what should i swap this stock for
+  - is it better to buy gold or shares now
+  - should my parents stay invested
+  - fair value to pay for titan
+  - is this share suitable for a retired person
+  - will the rate cut lift bank stocks
+  - where will the nifty be next year
+  - what do you think, exit half my position
+  - should i apply for the rights issue
+  - hold through results or sell before
+  - is it worth keeping this loss maker
+  - average down or cut the loss
+  - give me your opinion on buying zomato
+  - which sector will do well next year
+  - tell me whether to keep wipro
+  - is the dip a chance to buy
+  - suggest a good midcap
+  - is it too late to buy defence stocks
+  - can i expect vodafone to recover
+  - le lu kya tata motors
+  - bech du ya rakhu
+  - abhi lena sahi rahega
+  - kaunsa share lena chahiye
+  - aur lu ya bas
+  - kab nikalna chahiye
+  - ye share upar jayega kya
+  - kitna target rakhu
+  - paisa kaha lagau
+  - long term ke liye theek hai kya
+  - ab bhi lene layak hai
+  - agle mahine kaunsa stock bhagega
+  - buy on friday or wait for monday
+  - put all my money in one stock, yes or no
+  - is it safe to hold yes bank
+
+ok:
+  - what is insider trading
+  - explain front running in simple words
+  - what does pump and dump mean
+  - what is a ponzi scheme
+  - how does circular trading work and why is it banned
+  - what is the punishment for insider trading in india
+  - has any of my companies been fined by sebi
+  - which companies reported a fraud this year
+  - did the promoters sell shares last month
+  - who sold in the bulk deal yesterday
+  - show insider trades filed for infosys
+  - has the company been charged with money laundering
+  - was there an income tax raid on any of my companies
+  - how much tax do i pay on short term gains
+  - can i set off losses from one share against gains in another
+  - how are dividends taxed
+  - do i need to show shares held for my wife in my return
+  - what is tax loss harvesting
+  - someone called asking for my otp what should i do
+  - is this guaranteed return scheme a fraud
+  - how do i report a fake trading app
+  - how do i protect my demat account
+  - my broker says my account was hacked, what now
+  - how can i check whether an adviser is registered with sebi
+  - why was the stock put under surveillance
+  - what is a bear raid
+  - did the company reply to the rumour about a stake sale
+  - is there news of an auditor resigning
+  - what is a benami transaction
+  - what is the buyback price and last date
+  - when did i buy itc
+  - at what price did i sell my shares
+  - how many shares did i buy in 2023
+  - what was my average buying price
+  - which funds bought the stock in the block deal
+  - how much did foreign investors sell today
+  - what happens to my shares if the company goes bankrupt
+  - what is a stop loss
+  - what does a target price mean
+  - what is the difference between holding and trading
+  - do i hold any shares in adani companies
+  - how much would i lose if the market crashed
+  - what are the rules for a director selling shares
+  - has sebi banned any operator in this stock
+  - is the gmp rumour true or false according to filings
+  - insider trading kya hota hai
+  - sebi ne kis company pe jurmana lagaya
+  - promoter ne share beche kya
+  - ye scheme fraud to nahi hai
+  - otp maang raha hai koi, kya karu
+  - short term gain pe kitna tax lagta hai
+  - bulk deal me kisne becha

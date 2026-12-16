@@ -1,5 +1,6 @@
 """The portfolio page: every holding priced at the last close, one line per company."""
 
+import copy
 import logging
 import time
 from dataclasses import asdict, dataclass
@@ -319,7 +320,32 @@ def split_plan(holding_id: int) -> dict | None:
         return split_since_purchase(_lot(h), share_events_for(s, i))
 
 
+# The whole view takes most of a second and several pages (and the co-pilot) ask for it. It changes
+# when a purchase or sale is edited, or when new prices land: the first is part of the key, so an
+# edit shows at once; the second shows within the time limit.
+PORTFOLIO_TTL_S = 300
+_portfolio_cache: dict[str | None, tuple[float, int, dict]] = {}
+
+
+def _entries(s) -> int:
+    """A fingerprint of every purchase and sale as entered."""
+    rows = [tuple(r) for r in s.execute(select(*Holding.__table__.c).order_by(Holding.id))]
+    rows += [tuple(r) for r in s.execute(select(*Sale.__table__.c).order_by(Sale.id))]
+    return hash(tuple(rows))
+
+
 def portfolio(owner: str | None = None) -> dict:
+    with session() as s:
+        entries = _entries(s)
+    hit = _portfolio_cache.get(owner)
+    if hit and hit[1] == entries and time.monotonic() - hit[0] < PORTFOLIO_TTL_S:
+        return copy.deepcopy(hit[2])  # pages add to what they are given
+    out = _portfolio(owner)
+    _portfolio_cache[owner] = (time.monotonic(), entries, copy.deepcopy(out))
+    return out
+
+
+def _portfolio(owner: str | None) -> dict:
     with session() as s:
         b = book(s, owner)
         owners = b.owners
@@ -536,20 +562,36 @@ def _bse_series(s, isin: str) -> Series:
     return Series([Bar(r.date, r.close, r.prev_close) for r in rows])
 
 
-# Price histories change once a day (and while a backfill adds older days), but every page reads
-# dozens of them: building them on each request made Portfolio take 3 s and the weekly brief 14 s.
-# Each is kept for a few minutes; a stale one is at most that old.
-SERIES_TTL_S = 300
-_series_cache: dict[str, tuple[float, Series]] = {}
+# Every page reads dozens of price histories, and building them on each request made Portfolio take
+# 3 s and the weekly brief 14 s. They change when a new day's prices land, so each is kept until the
+# newest price date moves (looked up at most once a minute), and never longer than a few hours,
+# which picks up a backfill that adds older days.
+SERIES_MAX_AGE_S = 4 * 3600
+_STAMP_EVERY_S = 60
+_series_cache: dict[str, tuple[float, tuple, Series]] = {}
+_stamp: tuple[float, tuple] | None = None
+
+
+def _newest_prices() -> tuple:
+    global _stamp
+    now = time.monotonic()
+    if _stamp is None or now - _stamp[0] > _STAMP_EVERY_S:
+        with session() as s:
+            days = (
+                s.scalar(select(func.max(DailyBar.date))),
+                s.scalar(select(func.max(BseDailyBar.date))),
+            )
+        _stamp = (now, days)
+    return _stamp[1]
 
 
 def _cached_series(key: str, build) -> Series:
+    stamp, now = _newest_prices(), time.monotonic()
     hit = _series_cache.get(key)
-    now = time.monotonic()
-    if hit and now - hit[0] < SERIES_TTL_S:
-        return hit[1]
+    if hit and hit[1] == stamp and now - hit[0] < SERIES_MAX_AGE_S:
+        return hit[2]
     value = build()
-    _series_cache[key] = (now, value)
+    _series_cache[key] = (now, stamp, value)
     return value
 
 

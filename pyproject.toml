@@ -27,6 +27,8 @@ dependencies = [
 
 [project.optional-dependencies]
 quant = ["arch>=8"]
+# the co-pilot's search by meaning: a ~70 MB model run locally on the CPU; without it, words only
+search = ["fastembed>=0.7"]
 dev = ["pytest>=8", "ruff>=0.6", "import-linter>=2"]
 
 [project.scripts]
@@ -50,6 +52,8 @@ select = ["E", "F", "I", "UP", "B", "C4", "SIM"]
 "tests/**" = ["E501"]
 "src/financial_dashboard/api/main.py" = ["E501"]
 "src/financial_dashboard/cli.py" = ["E501"]
+# one pattern a line reads better than a wrapped one
+"src/financial_dashboard/copilot/**" = ["E501"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -62,6 +66,7 @@ name = "one-way data flow"
 type = "layers"
 layers = [
   "financial_dashboard.api | financial_dashboard.cli",
+  "financial_dashboard.copilot",
   "financial_dashboard.jobs",
   "financial_dashboard.read",
   "financial_dashboard.brief | financial_dashboard.measure | financial_dashboard.research | financial_dashboard.ipo | financial_dashboard.portfolio | financial_dashboard.notify",

@@ -32,6 +32,7 @@ jobs:
   deals:              { job: deals,               cron: "10 20 * * *" }
   amfi:               { job: amfi,                cron: "30 23 * * *" }
   rss:                { job: rss,                 cron: "15,45 * * * *" }       # news every half hour
+  passages:           { job: passages,            cron: "35 7,12,16,21 * * *" }  # the co-pilot's search index; no request, a minute of CPU
   reconcile_morning:  { job: reconcile,           cron: "30 6 * * *" }            # closes out yesterday, late-night filings included
   outcomes:           { job: outcomes,            cron: "15 21 * * mon-fri" }       # forward returns, after prices land
   backup:             { job: backup,              cron: "40 21 * * *" }             # nightly dump, after the day's data is in

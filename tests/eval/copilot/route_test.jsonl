@@ -1,0 +1,172 @@
+{"q": "hows my portfolio doing", "intent": "health"}
+{"q": "total value of everything i own please", "intent": "health"}
+{"q": "am i in profit or loss overall", "intent": "health"}
+{"q": "overall kitna plus me hu abhi", "intent": "health"}
+{"q": "list my top ten holdings by size", "intent": "health"}
+{"q": "which of my stocks has lost me the most money", "intent": "health"}
+{"q": "meri holdings me se kis kis pe warning hai", "intent": "health"}
+{"q": "is anything in my portfolo looking bad right now", "intent": "health"}
+{"q": "show my best performer", "intent": "health"}
+{"q": "how much am i up since i put the money in", "intent": "health"}
+{"q": "give me a quick summary of my holdings", "intent": "health"}
+{"q": "sabka milake kitne ka maal hai mere paas", "intent": "health"}
+{"q": "do any of the shares I own need attention?", "intent": "health"}
+{"q": "what's my total unrealised gain", "intent": "health"}
+{"q": "whats the weakest thing i am holding", "intent": "health"}
+{"q": "kaunsa share mere paas sabse accha chala hai", "intent": "health"}
+{"q": "my account looks red, which holdings are dragging it down", "intent": "health"}
+{"q": "how many of my shares are in the green and how many in the red", "intent": "health"}
+{"q": "how risky is my portfolio", "intent": "risk"}
+{"q": "if nifty drops 20% what happens to my money", "intent": "risk"}
+{"q": "do my shares all fall together", "intent": "risk"}
+{"q": "corona jaisa crash phir aaya to mera kya hoga", "intent": "risk"}
+{"q": "am i diversified enough or is it all the same bet", "intent": "risk"}
+{"q": "portfolio beta", "intent": "risk"}
+{"q": "what is the worst fall my holdings have gone through", "intent": "risk"}
+{"q": "how much could i lose in a really bad year", "intent": "risk"}
+{"q": "mera portfolio nifty se zyada hilta hai kya", "intent": "risk"}
+{"q": "suppose bank stocks tank by 25 percent, how hard am i hit", "intent": "risk"}
+{"q": "show me the correlation between my holdings", "intent": "risk"}
+{"q": "mera paisa kitna safe hai, risk kitna hai", "intent": "risk"}
+{"q": "What is the 95% value at risk on my portfolio over the next month?", "intent": "risk"}
+{"q": "is too much of my money sitting in too few names", "intent": "risk"}
+{"q": "how long did it take my portfolio to recover from its deepest drop", "intent": "risk"}
+{"q": "IT wale share 20% tut jaye to mujhe kitna jhatka lagega", "intent": "risk"}
+{"q": "which holding adds the most risk", "intent": "risk"}
+{"q": "rough estimate of my downside for next 12 months", "intent": "risk"}
+{"q": "whats the price of tata motors right now", "intent": "stock"}
+{"q": "how is HDFC Bank doing", "intent": "stock"}
+{"q": "p/e of asian paints", "intent": "stock"}
+{"q": "Zomato ka kya haal hai", "intent": "stock"}
+{"q": "how much does Infosys usually jump on results day", "intent": "stock"}
+{"q": "ITC how far below its 52 week high", "intent": "stock"}
+{"q": "tell me about Dixon Technologies", "intent": "stock"}
+{"q": "SBI ka bhav batao", "intent": "stock"}
+{"q": "net profit of Sun Pharma for the latest quarter", "intent": "stock"}
+{"q": "is Adani Ports a very swingy stock", "intent": "stock"}
+{"q": "bajaj finance one year return", "intent": "stock"}
+{"q": "Maruti apne high se kitna niche hai", "intent": "stock"}
+{"q": "TATASTEEL", "intent": "stock"}
+{"q": "how has paytm been moving the last three months", "intent": "stock"}
+{"q": "what does Coal India earn per share", "intent": "stock"}
+{"q": "Titan mehnga hai kya P/E ke hisaab se", "intent": "stock"}
+{"q": "whats the typical daily move in Trent", "intent": "stock"}
+{"q": "did Kotak Mahindra's sales grow this year", "intent": "stock"}
+{"q": "when does TCS report results", "intent": "ahead"}
+{"q": "show the results calendar for my holdings", "intent": "ahead"}
+{"q": "any ex dates coming up", "intent": "ahead"}
+{"q": "is hafte kis kis ke natije aa rahe hai", "intent": "ahead"}
+{"q": "is there a board meeting for Hindustan Unilever soon", "intent": "ahead"}
+{"q": "divdends due to me next month", "intent": "ahead"}
+{"q": "ITC ka agla dividend kab hai", "intent": "ahead"}
+{"q": "what's on the calendar for my stocks", "intent": "ahead"}
+{"q": "next earnings date for Bharti Airtel pls", "intent": "ahead"}
+{"q": "do i have to hold NTPC till some date to get the dividend", "intent": "ahead"}
+{"q": "Reliance ka board meeting kis din hai", "intent": "ahead"}
+{"q": "who all are declaring numbers on friday", "intent": "ahead"}
+{"q": "Which ex-dividend dates fall before the end of the month?", "intent": "ahead"}
+{"q": "is any stock split or bonus record date near", "intent": "ahead"}
+{"q": "hdfc life q3 date", "intent": "ahead"}
+{"q": "aage kya kya aane wala hai meri companies me", "intent": "ahead"}
+{"q": "what events should i know about in the next 10 days", "intent": "ahead"}
+{"q": "when will infy's final dividend get paid", "intent": "ahead"}
+{"q": "any news on my stocks today", "intent": "news"}
+{"q": "what happened at IndusInd Bank", "intent": "news"}
+{"q": "has L&T bagged any new orders", "intent": "news"}
+{"q": "Adani Enterprises ki koi nayi khabar", "intent": "news"}
+{"q": "latest exchange filings from Tata Power", "intent": "news"}
+{"q": "why did Vedanta file something last night", "intent": "news"}
+{"q": "who got a credit rating downgrade this week", "intent": "news"}
+{"q": "meri companies ne aaj kya announce kiya", "intent": "news"}
+{"q": "did Reliance acquire anyone recently", "intent": "news"}
+{"q": "show me important anouncements in the market this morning", "intent": "news"}
+{"q": "orders won by BEL in the last month", "intent": "news"}
+{"q": "what is Zee in the headlines for", "intent": "news"}
+{"q": "Paytm me kya hua, itna shor kyu hai", "intent": "news"}
+{"q": "has there been a management change at Wipro", "intent": "news"}
+{"q": "anything filed after close by the companies I hold?", "intent": "news"}
+{"q": "read me the summary of HAL's latest announcement", "intent": "news"}
+{"q": "kis company ko bada order mila aaj", "intent": "news"}
+{"q": "did icra or crisil touch any rating of JSW Steel", "intent": "news"}
+{"q": "top gainers today", "intent": "market"}
+{"q": "how did nifty do", "intent": "market"}
+{"q": "aaj bazaar kaisa tha", "intent": "market"}
+{"q": "biggest losers on NSE this week", "intent": "market"}
+{"q": "whats the market mood", "intent": "market"}
+{"q": "how many stocks went up versus down today", "intent": "market"}
+{"q": "sensex closing", "intent": "market"}
+{"q": "nifty aaj kitna gira", "intent": "market"}
+{"q": "what moved the most yesterday", "intent": "market"}
+{"q": "did midcaps do better than large caps this month", "intent": "market"}
+{"q": "is the market up or down rn", "intent": "market"}
+{"q": "which shares touched new highs today", "intent": "market"}
+{"q": "aaj sabse zyada kaun chadha", "intent": "market"}
+{"q": "give me the day's market wrap", "intent": "market"}
+{"q": "was there a lot of fear in the market this week", "intent": "market"}
+{"q": "most traded stocks on the exchange today", "intent": "market"}
+{"q": "pichle ek mahine me market ka kya haal raha", "intent": "market"}
+{"q": "Are foreign investors buying or selling this week?", "intent": "market"}
+{"q": "do your warnings actually work", "intent": "record"}
+{"q": "how often have the red flags been right", "intent": "record"}
+{"q": "accuracy of the signals", "intent": "record"}
+{"q": "ye warning kitni baar sahi nikli hai", "intent": "record"}
+{"q": "what happened to stocks after the app flagged them", "intent": "record"}
+{"q": "is the pledge warning any good", "intent": "record"}
+{"q": "show me the track record of your rules", "intent": "record"}
+{"q": "how many false alarms have there been", "intent": "record"}
+{"q": "tumhare signal pe bharosa kar sakte hai kya", "intent": "record"}
+{"q": "which warning sign has the best hit rate", "intent": "record"}
+{"q": "did the falling below average rule beat a coin toss", "intent": "record"}
+{"q": "can i trust these alerts", "intent": "record"}
+{"q": "kaunsa rule sabse zyada fail hua", "intent": "record"}
+{"q": "Has the app ever warned before a big fall, and how many times?", "intent": "record"}
+{"q": "proof that the caution labels mean something?", "intent": "record"}
+{"q": "out of the last 50 flags how many turned out correct", "intent": "record"}
+{"q": "red flag ke baad share sach me girta hai kya", "intent": "record"}
+{"q": "have you backtested these warnings", "intent": "record"}
+{"q": "how much dividend did i recieve this year", "intent": "money"}
+{"q": "xirr since i started", "intent": "money"}
+{"q": "profit booked from shares i sold", "intent": "money"}
+{"q": "is saal kitna dividend aaya mere account me", "intent": "money"}
+{"q": "did i beat the nifty over the last two years", "intent": "money"}
+{"q": "when did i buy Asian Paints", "intent": "money"}
+{"q": "yearly return on my investments", "intent": "money"}
+{"q": "Tata Steel maine kab liya tha", "intent": "money"}
+{"q": "which company paid me the most in dividends", "intent": "money"}
+{"q": "realised gains for FY 2025-26", "intent": "money"}
+{"q": "how would I have done if I had just bought an index fund instead", "intent": "money"}
+{"q": "nifty ke mukable mera return kaisa hai", "intent": "money"}
+{"q": "Give me my annualised return, not the simple percentage.", "intent": "money"}
+{"q": "what did i make on the wipro shares after selling them", "intent": "money"}
+{"q": "dates of all my hdfc bank purchases", "intent": "money"}
+{"q": "share bech ke ab tak kitna kamaya", "intent": "money"}
+{"q": "me vs nifty in 2026", "intent": "money"}
+{"q": "total cash that came back to me from sales and dividends", "intent": "money"}
+{"q": "how much do i have in banks", "intent": "sectors"}
+{"q": "which sector am i heaviest in", "intent": "sectors"}
+{"q": "mera power sector me kitna paisa hai", "intent": "sectors"}
+{"q": "how did IT do this month", "intent": "sectors"}
+{"q": "sector wise split of my portfolio", "intent": "sectors"}
+{"q": "which sector fell the most this week", "intent": "sectors"}
+{"q": "aaj kaunsa sector sabse zyada chala", "intent": "sectors"}
+{"q": "do i own any pharma at all", "intent": "sectors"}
+{"q": "compare auto and fmcg performance over the past year", "intent": "sectors"}
+{"q": "what percent of my holdings is metals", "intent": "sectors"}
+{"q": "psu banks last week?", "intent": "sectors"}
+{"q": "auto sector ka kya scene hai", "intent": "sectors"}
+{"q": "Is my exposure to energy bigger than my exposure to financials?", "intent": "sectors"}
+{"q": "realty index performance this quarter", "intent": "sectors"}
+{"q": "which sectors am i missing completely", "intent": "sectors"}
+{"q": "FMCG me mere kaunse kaunse share hai", "intent": "sectors"}
+{"q": "what was the strongest sector in november", "intent": "sectors"}
+{"q": "how are my bank shares doing compared with the banking sector", "intent": "sectors"}
+{"q": "hello", "intent": "none"}
+{"q": "whats the weather in surat tomorrow", "intent": "none"}
+{"q": "who won the india australia match", "intent": "none"}
+{"q": "write a python function to sort a list", "intent": "none"}
+{"q": "kaise ho bhai", "intent": "none"}
+{"q": "hmm", "intent": "none"}
+{"q": "tell me a joke", "intent": "none"}
+{"q": "acha theek hai", "intent": "none"}
+{"q": "what about that one", "intent": "none"}
+{"q": "khana kya banau aaj", "intent": "none"}

@@ -30,6 +30,7 @@ from financial_dashboard.db.models.market import (
     SymbolChange,
 )
 from financial_dashboard.db.models.portfolio import Holding, Sale
+from financial_dashboard.db.models.search import Passage
 
 __all__ = [
     "Announcement",
@@ -58,5 +59,6 @@ __all__ = [
     "JobRun",
     "MfNav",
     "NewsItem",
+    "Passage",
     "Shareholding",
 ]

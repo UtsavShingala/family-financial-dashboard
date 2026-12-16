@@ -204,3 +204,41 @@ def test_possessive_of_a_name_ending_in_s():
         None,
     )
     assert n["line"] == "Lippi Systems' chief financial officer (CFO) resigned."
+
+
+def test_a_press_release_says_its_title_when_it_has_one():
+    head = 'Hyundai Motor India Limited has informed the Exchange regarding a press release dated May 01, 2026, titled "Hyundai Motor India clocks &#8377;500 crore and 51,902 units in April".'
+    n = news_line("PRESS_RELEASE", "Hyundai Motor India Ltd", "Press Release", head, None, None)
+    assert n["line"].endswith(
+        "said: “Hyundai Motor India clocks ₹500 crore and 51,902 units in April”."
+    )
+    for dull in (
+        "Press Release for Q1 FY 27 Results",
+        "Newspaper Publication for Notice of Board Meeting",
+    ):
+        head = f'X Limited has informed the Exchange regarding a press release dated May 27, 2026, titled "{dull}".'
+        assert (
+            news_line("PRESS_RELEASE", "X Ltd", "Press Release", head, None, None)["line"]
+            == "X issued a press release."
+        )
+
+
+def test_a_client_name_loses_the_next_row_letter():
+    for raw in ("Western Railway b)", "Western Railway b.", "Western Railway, b)"):
+        n = news_line("ORDER_WIN", "RITES Ltd", "Award of Order", "", None, None, counterparty=raw)
+        assert "from Western Railway." in n["line"]
+    n = news_line(
+        "ORDER_WIN",
+        "X Ltd",
+        "Award of Order",
+        "",
+        None,
+        None,
+        counterparty="Hindustan Unilever Ltd",
+    )
+    assert "from Hindustan Unilever Ltd." in n["line"]
+
+
+def test_an_unnamed_executive_reads_as_a_sentence():
+    n = news_line("KMP_EXIT", "Carysil Ltd", "Change in Management", "", None, None)
+    assert n["line"] == "A senior executive of Carysil resigned."

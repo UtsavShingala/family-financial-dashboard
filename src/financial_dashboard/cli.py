@@ -183,6 +183,17 @@ def sectors() -> None:
     typer.echo(run_job("sectors", apply_sector_file))
 
 
+@app.command()
+def passages(
+    limit: int = typer.Option(None, help="stop after this many vectors (for a trial run)"),
+) -> None:
+    """Add new filings and news to the co-pilot's search index. Safe to stop and run again."""
+    from financial_dashboard.jobs.passages import build
+    from financial_dashboard.jobs.runner import run_job
+
+    typer.echo(run_job("passages", build, limit))
+
+
 @app.command("expected-moves")
 def expected_moves(
     symbols: str = typer.Option(
@@ -389,6 +400,36 @@ def serve(
         reload=reload,
         reload_dirs=[str(src)] if reload else None,
     )
+
+
+@app.command("copilot-serve")
+def copilot_serve(port: int = typer.Option(8211)) -> None:
+    """The co-pilot alone, as its own small service. The dashboard does not need it running."""
+    import uvicorn
+
+    uvicorn.run("financial_dashboard.api.copilot_app:app", host="127.0.0.1", port=port)
+
+
+@app.command()
+def ask(question: str) -> None:
+    """Ask the co-pilot from the terminal."""
+    from financial_dashboard.copilot.service import ask as run
+
+    for e in run(question):
+        if e["event"] == "meta":
+            typer.echo(f"[{e['title']}]")
+        elif e["event"] in ("line", "summary"):
+            typer.echo(("  - " if e.get("item") else "") + e["text"].replace("**", ""))
+        elif e["event"] == "done":
+            typer.echo(f"({e['ms']} ms)")
+
+
+@app.command("copilot-eval")
+def copilot_eval(show: bool = typer.Option(False, help="list the questions it got wrong")) -> None:
+    """Score the co-pilot on questions held back from tuning. Quote these; never tune on them."""
+    from financial_dashboard.copilot.evaluate import report
+
+    typer.echo(report(show))
 
 
 @app.command()

@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from statistics import median
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from financial_dashboard.core.time import IST, MARKET_CLOSE
@@ -49,12 +49,21 @@ def reaction_day(filed_at: datetime, trading_days: list[date]) -> date | None:
     return trading_days[j] if j < len(trading_days) else None
 
 
+def trading_days(s: Session) -> list[date]:
+    """Every session on record, oldest first. Hops from one date to the next through the date
+    index, instead of reading millions of rows to find 1,700 different dates."""
+    days = select(func.min(DailyBar.date).label("d")).cte("days", recursive=True)
+    later = select(func.min(DailyBar.date)).where(DailyBar.date > days.c.d).scalar_subquery()
+    days = days.union_all(select(later).where(days.c.d.is_not(None)))
+    return list(s.scalars(select(days.c.d).where(days.c.d.is_not(None)).order_by(days.c.d)))
+
+
 class MoveCalculator:
     """Loads what it needs once per request; cheap to reuse across many events."""
 
     def __init__(self, s: Session) -> None:
         self._s = s
-        self.trading_days: list[date] = sorted(s.scalars(select(DailyBar.date).distinct()))
+        self.trading_days: list[date] = trading_days(s)
         self._market: dict[tuple[date, date], float | None] = {}
         self._closes: dict[date, dict[str, float]] = {}
 

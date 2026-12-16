@@ -8,6 +8,7 @@ the line does not.
 """
 
 import re
+from html import unescape
 
 from financial_dashboard.extract.rules.counterparty import party_in_headline, short_name
 
@@ -102,12 +103,49 @@ def rating_in_headline(headline: str) -> str | None:
     return next((action for word, action in _RATING if word in low), None)
 
 
+# NSE's line for a press release or a news query carries the title: the one fact worth reading
+_TITLED = re.compile(r"\b(?:titled|captioned|captioning)\s*[\"“'‘]?\s*(.+)$", re.I | re.S)
+_TITLE_END = re.compile(
+    r"[\"”]\s*\.?\s*$|[\"”]\.?\s+(?:The|Copy|Please)\b.*$|\.\s+The response from.*$", re.S
+)
+# titles that are paperwork: the document's kind, not what happened
+# titles that are paperwork: the document's kind, not what happened
+# titles that are paperwork: the document's kind, not what happened
+_EMPTY_TITLE = re.compile(
+    r"^(?:a |the |copy of )?(?:press|media|news) ?release\b(?!.{0,4}[:-]\s*\w+\s+\w+)"
+    r"|^(?:investor |corporate )?(?:presentation|announcement|update|intimation|disclosure)s?\W*$"
+    r"|^(?:extract|newspaper|pr (?:for|on)|(?:un)?-?audited|financial results?|outcome of)\b"
+    r"|^as (?:attached|enclosed)|regulation \d+",
+    re.I,
+)
+
+
+def title_in_headline(headline: str) -> str | None:
+    """'... a press release dated May 01, 2026, titled "X sells 51,902 units".' -> 'X sells 51,902
+    units'. None when the title is paperwork ("Press Release on Financial Results")."""
+    m = _TITLED.search(unescape(" ".join((headline or "").split())))
+    if not m:
+        return None
+    title = _TITLE_END.sub("", m.group(1)).strip(" \"“”'‘’.")
+    if len(title) < 15 or _EMPTY_TITLE.search(title):
+        return None
+    return title if len(title) <= 200 else title[:200].rsplit(" ", 1)[0] + " …"
+
+
 def possessive(name: str) -> str:
     return f"{name}'" if name.endswith("s") else f"{name}'s"
 
 
+# SEBI's table letters its rows, and the next letter can stick to the name: "Western Railway b)"
+_ROW_LETTER = re.compile(r"[\s,;]+\(?[a-z0-9]\s*[).]+\s*$", re.I)
+
+
+def clean_party(cp: str | None) -> str:
+    return _ROW_LETTER.sub("", (cp or "").strip()).strip(" ,;.")
+
+
 def _from(cp: str | None) -> str:
-    return f" from {cp.strip()}" if cp and cp.strip() else ""
+    return f" from {clean_party(cp)}" if clean_party(cp) else ""
 
 
 def _line(
@@ -151,7 +189,8 @@ def _line(
             return f"{possessive(co)} credit rating was {verb}{by}."
         return f"{co} received a credit rating update{by}."
     if et == "PRESS_RELEASE":
-        return f"{co} issued a press release."
+        title = title_in_headline(head)
+        return f"{co} said: “{title}”." if title else f"{co} issued a press release."
     if et == "RESULT":
         return f"{co} published its financial results{_quarter(head)}."
     if et == "BOARD_OUTCOME":
@@ -162,11 +201,15 @@ def _line(
             if "financial officer" in s
             else "managing director"
             if "managing director" in s
-            else "a senior executive"
+            else None
         )
-        return f"{possessive(co)} {who} resigned."
+        return (
+            f"{possessive(co)} {who} resigned." if who else f"A senior executive of {co} resigned."
+        )
     if et == "CLARIFICATION":
-        return f"{co} answered the exchange's question about a news report or a price move."
+        title = title_in_headline(head)
+        about = f" about the report “{title}”" if title else " about a news report or a price move"
+        return f"{co} answered the exchange's question{about}."
     if et == "INSOLVENCY":
         return f"{co} is in insolvency proceedings. This is an update on that process."
     if et == "OPERATIONS":
